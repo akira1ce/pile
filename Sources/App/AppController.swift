@@ -440,7 +440,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func openSystemSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+        let pane = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
+            ? "com.apple.preference.security?Privacy_Accessibility"
+            : "com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        if let url = URL(string: "x-apple.systempreferences:\(pane)") {
             NSWorkspace.shared.open(url)
         }
     }

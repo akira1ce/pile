@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import OSLog
 import QuartzCore
 
 final class AccessibilityWindowService: @unchecked Sendable {
@@ -19,8 +20,9 @@ final class AccessibilityWindowService: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.akira1ce.pile.accessibility", qos: .userInitiated)
     private let messagingTimeout: Float = 0.35
     private let tickInterval: TimeInterval = 1.0 / 60.0
-    private let frameDuration: TimeInterval = 0.16
+    private let frameDuration: TimeInterval = 0.30
     private let settleDelay: TimeInterval = 0.05
+    private let windowFrameLogger = Logger(subsystem: "com.akira1ce.pile", category: "WindowFrame")
     private var activeAnimationID: UUID?
     private var activeAnimationCompletion: (@Sendable (WindowFrameOperationResult) -> Void)?
 
@@ -240,6 +242,11 @@ final class AccessibilityWindowService: @unchecked Sendable {
     }
 
     private func startAnimation(animationID: UUID, updates: [WindowFrameUpdate], starts: [WindowFrame]) {
+        for (index, update) in updates.enumerated() {
+            windowFrameLogger.info(
+                "begin id=\(animationID.uuidString, privacy: .public) window=\(index + 1, privacy: .public)/\(updates.count, privacy: .public) pid=\(update.window.processID, privacy: .public) from=\(self.formattedFrame(starts[index]), privacy: .public) to=\(self.formattedFrame(update.frame), privacy: .public)"
+            )
+        }
         runPhase(
             animationID: animationID,
             updates: updates,
@@ -288,6 +295,7 @@ final class AccessibilityWindowService: @unchecked Sendable {
             tickCount: max(1, Int((duration / tickInterval).rounded(.up))),
             onFinish: onFinish
         )
+        // Keep the first AX update close to the starting frame instead of jumping ahead.
         queue.asyncAfter(deadline: .now() + tickInterval) { [weak self] in
             self?.runPhaseTick(animationID: animationID, phase: phase, tick: 1, succeeded: succeeded)
         }
@@ -300,7 +308,7 @@ final class AccessibilityWindowService: @unchecked Sendable {
         // stalls, the next tick renders the frame for *now* rather than replaying
         // the ones it missed, so the total duration stays put.
         let elapsed = CACurrentMediaTime() - phase.startTime
-        let progress = WindowAnimationCurve.easeOut.progress(at: elapsed / phase.duration)
+        let progress = WindowAnimationCurve.easeInOut.progress(at: elapsed / phase.duration)
         var succeeded = succeeded
         for index in phase.activeIndices {
             let start = phase.starts[index]
@@ -311,12 +319,21 @@ final class AccessibilityWindowService: @unchecked Sendable {
                 width: start.width + (target.width - start.width) * progress,
                 height: start.height + (target.height - start.height) * progress
             )
-            let element = phase.updates[index].window.accessibilityElement
-            succeeded = setFrame(
+            let update = phase.updates[index]
+            let isShrinking = target.width < start.width || target.height < start.height
+            let writeStartedAt = CACurrentMediaTime()
+            let frameWriteSucceeded = setAnimatedFrame(
                 frame,
-                on: element,
-                processID: phase.updates[index].window.processID
-            ) && succeeded
+                on: update.window.accessibilityElement,
+                processID: update.window.processID,
+                repeatSizeAfterMoving: isShrinking
+            )
+            let writeDuration = CACurrentMediaTime() - writeStartedAt
+            let observedFrame = self.frame(of: update.window.accessibilityElement)
+            windowFrameLogger.info(
+                "tick id=\(animationID.uuidString, privacy: .public) window=\(index + 1, privacy: .public)/\(phase.updates.count, privacy: .public) pid=\(update.window.processID, privacy: .public) step=\(tick, privacy: .public)/\(phase.tickCount, privacy: .public) elapsed_ms=\(String(format: "%.1f", elapsed * 1000), privacy: .public) progress=\(String(format: "%.4f", progress), privacy: .public) requested=\(self.formattedFrame(frame), privacy: .public) observed=\(self.formattedFrame(observedFrame), privacy: .public) write_ms=\(String(format: "%.1f", writeDuration * 1000), privacy: .public) success=\(frameWriteSucceeded, privacy: .public)"
+            )
+            succeeded = frameWriteSucceeded && succeeded
         }
 
         guard tick < phase.tickCount else {
@@ -368,7 +385,37 @@ final class AccessibilityWindowService: @unchecked Sendable {
         ) == .success
     }
 
+    private func formattedFrame(_ frame: WindowFrame?) -> String {
+        guard let frame else { return "unavailable" }
+        return String(format: "(x: %.1f, y: %.1f, w: %.1f, h: %.1f)", frame.x, frame.y, frame.width, frame.height)
+    }
+
     private func setFrame(_ frame: WindowFrame, on element: AXUIElement, processID: pid_t) -> Bool {
+        withEnhancedUIDisabled(processID: processID) {
+            var succeeded = setSize(frame, on: element)
+            succeeded = setPosition(frame, on: element) && succeeded
+            succeeded = setSize(frame, on: element) && succeeded
+            return succeeded
+        }
+    }
+
+    private func setAnimatedFrame(
+        _ frame: WindowFrame,
+        on element: AXUIElement,
+        processID: pid_t,
+        repeatSizeAfterMoving: Bool
+    ) -> Bool {
+        withEnhancedUIDisabled(processID: processID) {
+            var succeeded = setSize(frame, on: element)
+            succeeded = setPosition(frame, on: element) && succeeded
+            if repeatSizeAfterMoving {
+                succeeded = setSize(frame, on: element) && succeeded
+            }
+            return succeeded
+        }
+    }
+
+    private func withEnhancedUIDisabled(processID: pid_t, update: () -> Bool) -> Bool {
         let application = AXUIElementCreateApplication(processID)
         let enhancedUIAttribute = "AXEnhancedUserInterface" as CFString
         var enhancedUI: CFTypeRef?
@@ -381,12 +428,7 @@ final class AccessibilityWindowService: @unchecked Sendable {
                 AXUIElementSetAttributeValue(application, enhancedUIAttribute, kCFBooleanTrue)
             }
         }
-
-        // Match Hammerspoon's size-position-size sequence to reduce intermediate frame jumps.
-        var succeeded = setSize(frame, on: element)
-        succeeded = setPosition(frame, on: element) && succeeded
-        succeeded = setSize(frame, on: element) && succeeded
-        return succeeded
+        return update()
     }
 
     private func setPosition(_ frame: WindowFrame, on element: AXUIElement) -> Bool {
