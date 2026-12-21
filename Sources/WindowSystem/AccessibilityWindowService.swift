@@ -2,7 +2,6 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
-import OSLog
 import QuartzCore
 
 final class AccessibilityWindowService: @unchecked Sendable {
@@ -22,7 +21,6 @@ final class AccessibilityWindowService: @unchecked Sendable {
     private let tickInterval: TimeInterval = 1.0 / 60.0
     private let frameDuration: TimeInterval = 0.30
     private let settleDelay: TimeInterval = 0.05
-    private let windowFrameLogger = Logger(subsystem: "com.akira1ce.pile", category: "WindowFrame")
     private var activeAnimationID: UUID?
     private var activeAnimationCompletion: (@Sendable (WindowFrameOperationResult) -> Void)?
 
@@ -242,11 +240,6 @@ final class AccessibilityWindowService: @unchecked Sendable {
     }
 
     private func startAnimation(animationID: UUID, updates: [WindowFrameUpdate], starts: [WindowFrame]) {
-        for (index, update) in updates.enumerated() {
-            windowFrameLogger.info(
-                "begin id=\(animationID.uuidString, privacy: .public) window=\(index + 1, privacy: .public)/\(updates.count, privacy: .public) pid=\(update.window.processID, privacy: .public) from=\(self.formattedFrame(starts[index]), privacy: .public) to=\(self.formattedFrame(update.frame), privacy: .public)"
-            )
-        }
         runPhase(
             animationID: animationID,
             updates: updates,
@@ -321,19 +314,12 @@ final class AccessibilityWindowService: @unchecked Sendable {
             )
             let update = phase.updates[index]
             let isShrinking = target.width < start.width || target.height < start.height
-            let writeStartedAt = CACurrentMediaTime()
-            let frameWriteSucceeded = setAnimatedFrame(
+            succeeded = setAnimatedFrame(
                 frame,
                 on: update.window.accessibilityElement,
                 processID: update.window.processID,
                 repeatSizeAfterMoving: isShrinking
-            )
-            let writeDuration = CACurrentMediaTime() - writeStartedAt
-            let observedFrame = self.frame(of: update.window.accessibilityElement)
-            windowFrameLogger.info(
-                "tick id=\(animationID.uuidString, privacy: .public) window=\(index + 1, privacy: .public)/\(phase.updates.count, privacy: .public) pid=\(update.window.processID, privacy: .public) step=\(tick, privacy: .public)/\(phase.tickCount, privacy: .public) elapsed_ms=\(String(format: "%.1f", elapsed * 1000), privacy: .public) progress=\(String(format: "%.4f", progress), privacy: .public) requested=\(self.formattedFrame(frame), privacy: .public) observed=\(self.formattedFrame(observedFrame), privacy: .public) write_ms=\(String(format: "%.1f", writeDuration * 1000), privacy: .public) success=\(frameWriteSucceeded, privacy: .public)"
-            )
-            succeeded = frameWriteSucceeded && succeeded
+            ) && succeeded
         }
 
         guard tick < phase.tickCount else {
@@ -383,11 +369,6 @@ final class AccessibilityWindowService: @unchecked Sendable {
             kAXSizeAttribute as CFString,
             sizeValue
         ) == .success
-    }
-
-    private func formattedFrame(_ frame: WindowFrame?) -> String {
-        guard let frame else { return "unavailable" }
-        return String(format: "(x: %.1f, y: %.1f, w: %.1f, h: %.1f)", frame.x, frame.y, frame.width, frame.height)
     }
 
     private func setFrame(_ frame: WindowFrame, on element: AXUIElement, processID: pid_t) -> Bool {
