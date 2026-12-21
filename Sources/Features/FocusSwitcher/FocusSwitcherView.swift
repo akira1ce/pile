@@ -34,7 +34,7 @@ struct FocusSwitcherView: View {
         }
         .frame(width: width, height: 108)
         .glassEffect(
-            .regular.interactive(),
+            .regular,
             in: RoundedRectangle(cornerRadius: 22, style: .continuous)
         )
     }

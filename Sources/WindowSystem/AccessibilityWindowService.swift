@@ -10,7 +10,6 @@ final class AccessibilityWindowService: @unchecked Sendable {
         let starts: [WindowFrame]
         let targets: [WindowFrame]
         let activeIndices: [Int]
-        let changesSize: Bool
         let startTime: CFTimeInterval
         let duration: TimeInterval
         let tickCount: Int
@@ -20,8 +19,7 @@ final class AccessibilityWindowService: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.akira1ce.pile.accessibility", qos: .userInitiated)
     private let messagingTimeout: Float = 0.35
     private let tickInterval: TimeInterval = 1.0 / 60.0
-    private let moveDuration: TimeInterval = 0.14
-    private let resizeDuration: TimeInterval = 0.16
+    private let frameDuration: TimeInterval = 0.16
     private let settleDelay: TimeInterval = 0.05
     private var activeAnimationID: UUID?
     private var activeAnimationCompletion: (@Sendable (WindowFrameOperationResult) -> Void)?
@@ -211,10 +209,11 @@ final class AccessibilityWindowService: @unchecked Sendable {
             guard animated else {
                 var succeeded = true
                 for update in updates {
-                    succeeded = self.setSize(update.frame, on: update.window.accessibilityElement) && succeeded
-                }
-                for update in updates {
-                    succeeded = self.setPosition(update.frame, on: update.window.accessibilityElement) && succeeded
+                    succeeded = self.setFrame(
+                        update.frame,
+                        on: update.window.accessibilityElement,
+                        processID: update.window.processID
+                    ) && succeeded
                 }
                 Thread.sleep(forTimeInterval: self.settleDelay)
                 completion(self.verify(updates) && succeeded ? .completed : .failed)
@@ -241,46 +240,21 @@ final class AccessibilityWindowService: @unchecked Sendable {
     }
 
     private func startAnimation(animationID: UUID, updates: [WindowFrameUpdate], starts: [WindowFrame]) {
-        // Position and size are two separate AX commits with no way to make them
-        // atomic, so animating both at once shows a mixed "new origin, old size"
-        // frame in between and the edges wobble. Move first, then resize, so only
-        // one attribute changes at a time.
-        let movedFrames = updates.indices.map { index in
-            WindowFrame(
-                x: updates[index].frame.x,
-                y: updates[index].frame.y,
-                width: starts[index].width,
-                height: starts[index].height
-            )
-        }
-
         runPhase(
             animationID: animationID,
             updates: updates,
             from: starts,
-            to: movedFrames,
-            changesSize: false,
-            duration: moveDuration,
+            to: updates.map(\.frame),
+            duration: frameDuration,
             succeeded: true
-        ) { [weak self] moveSucceeded in
+        ) { [weak self] succeeded in
             guard let self else { return }
-            self.runPhase(
-                animationID: animationID,
-                updates: updates,
-                from: movedFrames,
-                to: updates.map(\.frame),
-                changesSize: true,
-                duration: self.resizeDuration,
-                succeeded: moveSucceeded
-            ) { [weak self] resizeSucceeded in
-                guard let self else { return }
-                self.queue.asyncAfter(deadline: .now() + self.settleDelay) { [weak self] in
-                    self?.finishAnimation(
-                        animationID: animationID,
-                        updates: updates,
-                        succeeded: resizeSucceeded
-                    )
-                }
+            self.queue.asyncAfter(deadline: .now() + self.settleDelay) { [weak self] in
+                self?.finishAnimation(
+                    animationID: animationID,
+                    updates: updates,
+                    succeeded: succeeded
+                )
             }
         }
     }
@@ -290,7 +264,6 @@ final class AccessibilityWindowService: @unchecked Sendable {
         updates: [WindowFrameUpdate],
         from starts: [WindowFrame],
         to targets: [WindowFrame],
-        changesSize: Bool,
         duration: TimeInterval,
         succeeded: Bool,
         onFinish: @escaping @Sendable (Bool) -> Void
@@ -310,7 +283,6 @@ final class AccessibilityWindowService: @unchecked Sendable {
             starts: starts,
             targets: targets,
             activeIndices: activeIndices,
-            changesSize: changesSize,
             startTime: CACurrentMediaTime(),
             duration: duration,
             tickCount: max(1, Int((duration / tickInterval).rounded(.up))),
@@ -340,11 +312,11 @@ final class AccessibilityWindowService: @unchecked Sendable {
                 height: start.height + (target.height - start.height) * progress
             )
             let element = phase.updates[index].window.accessibilityElement
-            if phase.changesSize {
-                succeeded = setSize(frame, on: element) && succeeded
-            } else {
-                succeeded = setPosition(frame, on: element) && succeeded
-            }
+            succeeded = setFrame(
+                frame,
+                on: element,
+                processID: phase.updates[index].window.processID
+            ) && succeeded
         }
 
         guard tick < phase.tickCount else {
@@ -394,6 +366,27 @@ final class AccessibilityWindowService: @unchecked Sendable {
             kAXSizeAttribute as CFString,
             sizeValue
         ) == .success
+    }
+
+    private func setFrame(_ frame: WindowFrame, on element: AXUIElement, processID: pid_t) -> Bool {
+        let application = AXUIElementCreateApplication(processID)
+        let enhancedUIAttribute = "AXEnhancedUserInterface" as CFString
+        var enhancedUI: CFTypeRef?
+        let wasEnhanced = AXUIElementCopyAttributeValue(application, enhancedUIAttribute, &enhancedUI) == .success
+            && (enhancedUI as? NSNumber)?.boolValue == true
+        let disabledEnhancedUI = wasEnhanced
+            && AXUIElementSetAttributeValue(application, enhancedUIAttribute, kCFBooleanFalse) == .success
+        defer {
+            if disabledEnhancedUI {
+                AXUIElementSetAttributeValue(application, enhancedUIAttribute, kCFBooleanTrue)
+            }
+        }
+
+        // Match Hammerspoon's size-position-size sequence to reduce intermediate frame jumps.
+        var succeeded = setSize(frame, on: element)
+        succeeded = setPosition(frame, on: element) && succeeded
+        succeeded = setSize(frame, on: element) && succeeded
+        return succeeded
     }
 
     private func setPosition(_ frame: WindowFrame, on element: AXUIElement) -> Bool {
