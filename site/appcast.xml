@@ -4,32 +4,32 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>pile</title>
         <item>
-            <title>1.2.2</title>
-            <pubDate>Fri, 27 Nov 2026 11:58:50 +0800</pubDate>
+            <title>1.3.0</title>
+            <pubDate>Tue, 22 Dec 2026 13:54:25 +0800</pubDate>
             <link>https://akira1ce.github.io/pile/</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.2.2</sparkle:fullReleaseNotesLink>
-            <sparkle:version>7</sparkle:version>
-            <sparkle:shortVersionString>1.2.2</sparkle:shortVersionString>
+            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.3.0</sparkle:fullReleaseNotesLink>
+            <sparkle:version>8</sparkle:version>
+            <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# pile v1.2.2
+            <description sparkle:format="markdown"><![CDATA[# pile v1.3.0
 
 ## 更新内容
 
-- **窗口预设更紧凑**：预览与宽高控件并排展示，支持滑块调整和直接输入百分比；删除操作收进预设菜单。
-- **滑块显示更简洁**：移除窗口预设滑块的刻度，尺寸比例仍按整数保存。
-- **新增展开排列**：支持阶梯、纵向和横向三种方式，沿用收起后的窗口尺寸，共用固定间距，不随窗口数量自动压缩。
-- **排列效果预览**：「展开方式」页面随所选模式和间距展示排列示意。
-- **保留已有设置**：原来的堆叠模式对应阶梯排列，已有窗口预设和间距继续使用。
+- **设置界面改版**：顶部标签栏改为居中的小图标布局，去掉各页重复的大标题；新增窗口标题。
+- **预设编辑重做**：预设改为列表选择，在预览区拖动四角调整宽高并自动吸附 5%，支持“读取当前窗口大小”一键填入。
+- **展开设置简化**：排列方式与窗口间距集中在顶部，预览随模式和间距实时更新，三个排列方式共用同一窗口尺寸。
+- **窗口动画更顺滑**：窗口移动与缩放合并为一个阶段，展开与切换时不再出现跳帧或断续。
+- **其他细节**：统一全宽分割线，缩短菜单栏状态文案，展开页窗口高度自适应内容。
 
 ## 更新说明
 
 需要 macOS 26 或更新版本。安装包含 Sparkle 的旧版本后，可在本版本发布后从菜单栏或「关于 pile」检查更新。
 ]]></description>
-            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.2.2/pile-1.2.2.dmg" length="1580544" type="application/octet-stream" sparkle:edSignature="Htze7ONuzFb1XSFqFx6eeKDhQs4mJXkv24W6aMsE1kZORj6Z/8kjD6pMibspIrnTMKCtPcE1HNeDTwIMprzBCA=="></enclosure>
+            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.3.0/pile-1.3.0.dmg" length="1586688" type="application/octet-stream" sparkle:edSignature="rUWrHXSbd8x9Z4OXbNPOPXPEclVt5vLRWiFOQL86hU1vPZAcjm2ZATQnu++q+dJJ2gSN36aqv0aw/unZ00/JCQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: smhb1vSVugs3yxG4h47FjCnaqN6fe5P4c9BXm8Z+jkNp9mWucweb8q9x3FS786dCOuBhUqvQuIXbl4+Y6QrKCg==
-length: 2177
+edSignature: R2oOJwao8b62SqMfS+GVb9TvaeS0n9HlNI6HGoYIVv1lJSsjXVVy5Yxm9JWdB21tghnDBUCwuvEkrj+0jPwoAw==
+length: 2252
 -->
