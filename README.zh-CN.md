@@ -145,10 +145,9 @@ Sources/
    │  ├─ FocusSwitcher.swift           # 切换器控制器、数据模型、非激活面板
    │  └─ FocusSwitcherView.swift       # Liquid Glass 横向窗口条与悬停操作
    ├─ Settings/
-   │  ├─ SettingsView.swift            # 侧边栏式设置（通用 / 展开方式 / 窗口预设 / 关于）
+   │  ├─ SettingsView.swift            # 设置窗口（通用 / 预设 / 展开 / 关于）
    │  ├─ PreferencesStore.swift        # 偏好持久化与校验（UserDefaults + Codable）
-   │  ├─ LaunchAtLogin.swift           # SMAppService 登录项
-   │  └─ FadingMaterialBackground.swift # 设置滚动内容的渐隐毛玻璃背景
+   │  └─ LaunchAtLogin.swift           # SMAppService 登录项
    ├─ Onboarding/
    │  ├─ PermissionOnboardingView.swift # 辅助功能权限引导
    │  ├─ FeatureTourView.swift         # 首次功能介绍

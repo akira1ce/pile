@@ -145,10 +145,9 @@ Sources/
    │  ├─ FocusSwitcher.swift           # Switcher controller, data model, non-activating panel
    │  └─ FocusSwitcherView.swift       # Liquid Glass window strip and hover actions
    ├─ Settings/
-   │  ├─ SettingsView.swift            # Sidebar settings (General / Expand style / Presets / About)
+   │  ├─ SettingsView.swift            # Settings window (General / Presets / Expand / About)
    │  ├─ PreferencesStore.swift        # Preference persistence and validation (UserDefaults + Codable)
-   │  ├─ LaunchAtLogin.swift           # SMAppService login item
-   │  └─ FadingMaterialBackground.swift # Frosted background for scrolling settings content
+   │  └─ LaunchAtLogin.swift           # SMAppService login item
    ├─ Onboarding/
    │  ├─ PermissionOnboardingView.swift # Accessibility permission onboarding
    │  ├─ FeatureTourView.swift         # First-run feature tour

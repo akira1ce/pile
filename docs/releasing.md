@@ -2,12 +2,12 @@
 
 **打包 → 提交代码 → GitHub 上传安装包 → 同步更新源 → 推送部署。**
 
-以下以 `1.2.2` 为例，所有命令在仓库根目录执行。发布其他版本时替换版本号。
+以下以 `1.3.0` 为例，所有命令在仓库根目录执行。发布其他版本时替换版本号。
 
 ## 1. 准备版本和更新说明
 
-- `Resources/Info.plist`：版本号 `CFBundleShortVersionString` 为 `1.2.2`，build number `CFBundleVersion` 为 `7`。
-- `docs/releases/1.2.2.md`：写这次更新内容。
+- `Resources/Info.plist`：版本号 `CFBundleShortVersionString` 为 `1.3.0`，build number `CFBundleVersion` 为 `8`。
+- `docs/releases/1.3.0.md`：写这次更新内容。
 
 本次已经准备好。以后每次发布都要增加版本号和 build number。
 
@@ -16,12 +16,12 @@
 ```bash
 ./Scripts/build-dmg.sh release
 codesign --verify --deep --strict build/pile.app
-hdiutil verify build/pile-1.2.2.dmg
+hdiutil verify build/pile-1.3.0.dmg
 ```
 
 全部成功后，提交本次代码、版本号和更新说明，推送到 `main`。
 
-要上传的文件是 **`build/pile-1.2.2.dmg`**。暂存更新源在 `build/updates/appcast.xml`，此时不用手动复制。
+要上传的文件是 **`build/pile-1.3.0.dmg`**。暂存更新源在 `build/updates/appcast.xml`，此时不用手动复制。
 
 ## 3. 发布 Release 并同步更新源
 
