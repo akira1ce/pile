@@ -19,13 +19,14 @@ private let optionTabEventCallback: CGEventTapCallBack = { _, type, event, userI
     return result == .consume ? nil : Unmanaged.passUnretained(event)
 }
 
-/// Intercepts Option+Tab at the session level so the switcher can advance while
-/// the key repeats and commit as soon as the modifier is released. Carbon hot
-/// keys only report the initial press, so they can't express that interaction.
+/// Intercepts the configured modifier+Tab so the switcher can advance while the
+/// key repeats and commit as soon as the modifier is released. Carbon hot keys
+/// only report the initial press, so they can't express that interaction.
 @MainActor
 final class OptionTabMonitor {
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var modifier: HotKeyModifier = .option
     private var isSwitching: (@MainActor () -> Bool)?
     private var containsPoint: (@MainActor (CGPoint) -> Bool)?
     private var onStep: (@MainActor (Bool) -> Void)?
@@ -34,6 +35,7 @@ final class OptionTabMonitor {
 
     @discardableResult
     func start(
+        modifier: HotKeyModifier,
         isSwitching: @escaping @MainActor () -> Bool,
         containsPoint: @escaping @MainActor (CGPoint) -> Bool,
         onStep: @escaping @MainActor (Bool) -> Void,
@@ -41,6 +43,7 @@ final class OptionTabMonitor {
         onCancel: @escaping @MainActor () -> Void
     ) -> Bool {
         stop()
+        self.modifier = modifier
         self.isSwitching = isSwitching
         self.containsPoint = containsPoint
         self.onStep = onStep
@@ -84,6 +87,7 @@ final class OptionTabMonitor {
         }
         tap = nil
         runLoopSource = nil
+        modifier = .option
         isSwitching = nil
         containsPoint = nil
         onStep = nil
@@ -110,8 +114,8 @@ final class OptionTabMonitor {
         }
 
         if type == .keyDown {
-            if flags.contains(.maskAlternate), keyCode == kVK_Tab {
-                onStep?(flags.contains(.maskShift))
+            if flags.contains(modifierFlag), keyCode == kVK_Tab {
+                onStep?(modifier != .shift && flags.contains(.maskShift))
                 return .consume
             }
 
@@ -134,9 +138,17 @@ final class OptionTabMonitor {
             }
         }
 
-        if type == .flagsChanged, isSwitching?() == true, !flags.contains(.maskAlternate) {
+        if type == .flagsChanged, isSwitching?() == true, !flags.contains(modifierFlag) {
             onCommit?()
         }
         return .pass
+    }
+
+    private var modifierFlag: CGEventFlags {
+        switch modifier {
+        case .option: .maskAlternate
+        case .control: .maskControl
+        case .shift: .maskShift
+        }
     }
 }

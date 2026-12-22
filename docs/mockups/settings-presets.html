@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>pile 设置 · 预设方案</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bar: #f4f4f6;
+    --group: #f5f5f7;
+    --ink: #161618;
+    --muted: #74747c;
+    --faint: #a0a0a8;
+    --line: rgb(17 17 18 / 0.08);
+    --fill: rgb(17 17 18 / 0.05);
+    --fill-strong: rgb(17 17 18 / 0.09);
+    --accent: #0a84ff;
+    --stage: #f0f0f3;
+    --win: #ffffff;
+    --shadow: 0 24px 60px rgb(17 17 18 / 0.14), 0 2px 8px rgb(17 17 18 / 0.06);
+    --red: #ff5f57;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e21;
+      --bar: #18181b;
+      --group: #26262a;
+      --ink: #f4f4f5;
+      --muted: #9a9aa2;
+      --faint: #6b6b73;
+      --line: rgb(244 244 245 / 0.09);
+      --fill: rgb(244 244 245 / 0.07);
+      --fill-strong: rgb(244 244 245 / 0.12);
+      --accent: #4da3ff;
+      --stage: #141417;
+      --win: #2c2c31;
+      --shadow: 0 24px 60px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 40px 24px;
+    background: radial-gradient(60rem 30rem at 50% -10%, rgb(17 17 18 / 0.06), transparent 65%), #fbfbfc;
+    color: var(--ink);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: radial-gradient(60rem 30rem at 50% -10%, rgb(255 255 255 / 0.05), transparent 65%), #0a0a0b; }
+  }
+
+  /* ---- variant switcher (outside the window) ---- */
+  .switcher {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--fill);
+    margin-bottom: 20px;
+  }
+  .switcher button {
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  .switcher button[aria-pressed="true"] {
+    background: var(--bg);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  }
+
+  .window {
+    width: 420px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--line);
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 12px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
+  }
+  .lights { display: flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; background: #c9c9ce; }
+  .titlebar span {
+    flex: 1;
+    text-align: center;
+    margin-right: 45px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px 10px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 78px;
+    height: 50px;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 11px;
+  }
+  .tab svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .tab[aria-selected="true"] { background: var(--fill-strong); color: var(--ink); font-weight: 600; }
+  .tab[aria-selected="true"] svg { color: var(--accent); }
+
+  .page { padding: 16px; }
+
+  /* ---- preset list ---- */
+  .preset-list { display: grid; gap: 6px; }
+  .preset {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--group);
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: var(--ink);
+    width: 100%;
+  }
+  .preset:hover { background: var(--fill); }
+  .preset[aria-selected="true"] {
+    background: var(--bg);
+    border-color: var(--accent);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  }
+  .preset .num {
+    width: 22px; height: 22px;
+    display: grid; place-items: center;
+    border-radius: 6px;
+    background: var(--fill-strong);
+    font: 700 12px/1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif;
+    flex: none;
+  }
+  .preset[aria-selected="true"] .num { background: var(--accent); color: #fff; }
+  .thumb {
+    width: 40px; height: 26px;
+    border-radius: 4px;
+    background: var(--stage);
+    border: 1px solid var(--line);
+    display: grid; place-items: center;
+    flex: none;
+  }
+  .thumb b {
+    display: block;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .preset .meta { flex: 1; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .preset .meta strong { color: var(--ink); font-weight: 600; }
+  .preset .trash {
+    border: 0; background: transparent; color: var(--faint);
+    padding: 4px; border-radius: 6px; cursor: pointer;
+    opacity: 0; display: grid; place-items: center;
+  }
+  .preset:hover .trash, .preset[aria-selected="true"] .trash { opacity: 1; }
+  .preset .trash:hover { background: var(--fill); color: var(--red); }
+  .preset .trash svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .preset-add {
+    width: 100%;
+    height: 34px;
+    margin-top: 6px;
+    border-radius: 10px;
+    border: 1px dashed var(--line);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .preset-add:hover { background: var(--fill); color: var(--ink); }
+  .preset-add:disabled { opacity: .4; cursor: default; }
+
+  /* ---- shared stage ---- */
+  .stage {
+    position: relative;
+    height: 176px;
+    margin-top: 14px;
+    border-radius: 12px;
+    background: var(--stage);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .stage::before {
+    content: "";
+    position: absolute; inset: 8px;
+    border-radius: 8px;
+    border: 1px dashed var(--line);
+  }
+  .frame {
+    position: absolute;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--win));
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.10);
+    display: grid; place-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    transition: width .12s, height .12s, left .12s, top .12s;
+  }
+  .stage.dragging .frame { transition: none; }
+  .frame .handle {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  }
+  .frame .handle.tl { left: -7px; top: -7px; cursor: nwse-resize; }
+  .frame .handle.tr { right: -7px; top: -7px; cursor: nesw-resize; }
+  .frame .handle.bl { left: -7px; bottom: -7px; cursor: nesw-resize; }
+  .frame .handle.br { right: -7px; bottom: -7px; cursor: nwse-resize; }
+
+  .hint { text-align: center; font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+  /* ---- variant A: chips + stepper ---- */
+  .dims {
+    margin-top: 12px;
+    background: var(--group);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .dim-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .dim-row + .dim-row { border-top: 1px solid var(--line); }
+  .dim-label { width: 28px; font-size: 12px; color: var(--muted); flex: none; }
+  .chips { display: flex; gap: 4px; flex: 1; }
+  .chip {
+    border: 0;
+    border-radius: 7px;
+    background: var(--fill);
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+  .chip:hover { color: var(--ink); }
+  .chip[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--fill);
+    border-radius: 8px;
+    padding: 2px;
+    flex: none;
+  }
+  .stepper button {
+    width: 22px; height: 22px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    font: 600 14px/1 inherit;
+    cursor: pointer;
+  }
+  .stepper button:hover { background: var(--fill-strong); }
+  .stepper span {
+    width: 38px;
+    text-align: center;
+    font: 600 12px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- variant B: capture button ---- */
+  .capture-row { display: grid; gap: 8px; margin-top: 12px; }
+  .btn {
+    border: 0;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 9px 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.ghost { background: var(--fill); color: var(--ink); }
+  .btn.ghost:hover { background: var(--fill-strong); }
+  .toast {
+    text-align: center;
+    font-size: 11px;
+    color: var(--accent);
+    height: 14px;
+    opacity: 0;
+    transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ---- variant C: matrix ---- */
+  .matrix-wrap {
+    margin-top: 12px;
+    background: var(--group);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px 12px;
+  }
+  .matrix {
+    display: grid;
+    grid-template-columns: 24px repeat(5, 1fr);
+    gap: 4px;
+    align-items: center;
+  }
+  .matrix .axis {
+    font-size: 10px;
+    color: var(--faint);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .matrix .axis.y { text-align: right; padding-right: 2px; }
+  .cell {
+    position: relative;
+    aspect-ratio: 1;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: var(--fill);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .cell:hover { background: var(--fill-strong); }
+  .cell[aria-pressed="true"] { background: var(--bg); border-color: var(--accent); }
+  .cell i {
+    display: block;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  }
+  .cell[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); }
+
+  .caption { text-align: center; margin-top: 14px; font-size: 11px; color: var(--muted); max-width: 420px; }
+</style>
+</head>
+<body>
+
+<div>
+  <div class="switcher" role="group" aria-label="方案">
+    <button aria-pressed="true" data-variant="a">A 步进 · 常用比例</button>
+    <button aria-pressed="false" data-variant="b">B 舞台拖拽</button>
+    <button aria-pressed="false" data-variant="c">C 尺寸矩阵</button>
+  </div>
+
+  <div class="window" role="dialog" aria-label="pile 设置">
+    <div class="titlebar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <span>pile 设置</span>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+        通用
+      </button>
+      <button class="tab" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="7" rx="2"/><rect x="3" y="13" width="7" height="7" rx="2"/><rect x="12" y="13" width="9" height="7" rx="2"/><path d="M16 5.5v4M14 7.5h4"/></svg>
+        预设
+      </button>
+      <button class="tab" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M10 6.5h4.5a2 2 0 0 1 2 2V10M14 17.5h-4.5a2 2 0 0 1-2-2V14"/></svg>
+        展开
+      </button>
+      <button class="tab" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg>
+        关于
+      </button>
+    </div>
+
+    <div class="page">
+      <div class="preset-list" id="presetList"></div>
+      <button class="preset-add" id="addPreset">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>添加预设</span>
+      </button>
+
+      <div class="stage" id="stage">
+        <div class="frame" id="frame"></div>
+      </div>
+
+      <!-- A -->
+      <div id="panel-a">
+        <div class="dims">
+          <div class="dim-row">
+            <span class="dim-label">宽度</span>
+            <div class="chips" data-dim="w">
+              <button class="chip" data-val="33">1/3</button>
+              <button class="chip" data-val="50">1/2</button>
+              <button class="chip" data-val="67">2/3</button>
+              <button class="chip" data-val="100">满</button>
+            </div>
+            <div class="stepper" data-dim="w">
+              <button data-step="-5" aria-label="减小宽度">−</button>
+              <span id="wVal">60%</span>
+              <button data-step="5" aria-label="增大宽度">+</button>
+            </div>
+          </div>
+          <div class="dim-row">
+            <span class="dim-label">高度</span>
+            <div class="chips" data-dim="h">
+              <button class="chip" data-val="33">1/3</button>
+              <button class="chip" data-val="50">1/2</button>
+              <button class="chip" data-val="67">2/3</button>
+              <button class="chip" data-val="100">满</button>
+            </div>
+            <div class="stepper" data-dim="h">
+              <button data-step="-5" aria-label="减小高度">−</button>
+              <span id="hVal">72%</span>
+              <button data-step="5" aria-label="增大高度">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint">常用比例一点即用，微调用 − / +，每次 5%</div>
+      </div>
+
+      <!-- B -->
+      <div id="panel-b" hidden>
+        <div class="capture-row">
+          <button class="btn" id="captureBtn">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 9h8M8 13h5"/></svg>
+            读取当前窗口大小
+          </button>
+          <div class="toast" id="captureToast"></div>
+        </div>
+        <div class="hint">拖动预览框四角调整，自动吸附 5%</div>
+      </div>
+
+      <!-- C -->
+      <div id="panel-c" hidden>
+        <div class="matrix-wrap">
+          <div class="matrix" id="matrix"></div>
+        </div>
+        <div class="hint">点格子一次设定宽高，行是高度、列是宽度</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="caption" id="caption"></div>
+</div>
+
+<script>
+  const presets = [
+    { w: 60, h: 72 },
+    { w: 72, h: 78 },
+    { w: 98, h: 98 },
+  ];
+  let active = 0;
+  let variant = 'a';
+
+  const list = document.getElementById('presetList');
+  const addBtn = document.getElementById('addPreset');
+  const stage = document.getElementById('stage');
+  const frame = document.getElementById('frame');
+
+  const captions = {
+    a: '方案 A：去掉滑轨，用「1/3 · 1/2 · 2/3 · 满」快捷比例 + 5% 步进器。精确、可用键盘，SwiftUI 实现最简单。',
+    b: '方案 B：在预览舞台上直接拖四角缩放，吸附 5%；「读取当前窗口大小」把手上调好的窗口一键存成预设，几乎不用输入数字。',
+    c: '方案 C：5×5 尺寸矩阵，每个格子同时代表宽和高，点一下两步搞定。适合懒得想百分比、只想快点选个大小的人。',
+  };
+
+  function current() { return presets[active]; }
+
+  function renderList() {
+    list.innerHTML = '';
+    presets.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.className = 'preset';
+      b.setAttribute('aria-selected', i === active);
+      b.innerHTML = `
+        <span class="num">${i + 1}</span>
+        <span class="thumb"><b style="width:${Math.max(8, p.w * .34)}px;height:${Math.max(6, p.h * .22)}px"></b></span>
+        <span class="meta"><strong>${Math.round(p.w)}%</strong> × ${Math.round(p.h)}%</span>
+        <span class="trash" role="button" aria-label="删除预设 ${i + 1}" title="删除预设">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </span>`;
+      b.addEventListener('click', () => { active = i; sync(); });
+      b.querySelector('.trash').addEventListener('click', e => {
+        e.stopPropagation();
+        if (presets.length <= 1) return;
+        presets.splice(i, 1);
+        active = Math.max(0, Math.min(active, presets.length - 1));
+        sync();
+      });
+      list.appendChild(b);
+    });
+    addBtn.disabled = presets.length >= 5;
+    addBtn.querySelector('span').textContent = presets.length >= 5 ? '已达上限（5 个）' : '添加预设';
+  }
+
+  function renderFrame() {
+    const p = current();
+    const w = Math.max(12, p.w * 0.86);
+    const h = Math.max(12, p.h * 0.86);
+    frame.style.width = w + '%';
+    frame.style.height = h + '%';
+    frame.style.left = (100 - w) / 2 + '%';
+    frame.style.top = (100 - h) / 2 + '%';
+    frame.innerHTML = `${Math.round(p.w)} × ${Math.round(p.h)}`
+      + (variant === 'b'
+        ? '<i class="handle tl"></i><i class="handle tr"></i><i class="handle bl"></i><i class="handle br"></i>'
+        : '');
+  }
+
+  function syncA() {
+    const p = current();
+    document.getElementById('wVal').textContent = Math.round(p.w) + '%';
+    document.getElementById('hVal').textContent = Math.round(p.h) + '%';
+    document.querySelectorAll('#panel-a .chips').forEach(group => {
+      const dim = group.dataset.dim;
+      const val = dim === 'w' ? p.w : p.h;
+      group.querySelectorAll('.chip').forEach(c => {
+        c.setAttribute('aria-pressed', Math.abs(val - +c.dataset.val) <= 1);
+      });
+    });
+  }
+
+  function renderMatrix() {
+    const vals = [33, 50, 67, 85, 100];
+    const m = document.getElementById('matrix');
+    m.innerHTML = '';
+    const corner = document.createElement('span');
+    corner.className = 'axis';
+    m.appendChild(corner);
+    vals.forEach(w => {
+      const a = document.createElement('span');
+      a.className = 'axis';
+      a.textContent = w;
+      m.appendChild(a);
+    });
+    vals.forEach(h => {
+      const a = document.createElement('span');
+      a.className = 'axis y';
+      a.textContent = h;
+      m.appendChild(a);
+      vals.forEach(w => {
+        const c = document.createElement('button');
+        c.className = 'cell';
+        const p = current();
+        c.setAttribute('aria-pressed', Math.abs(p.w - w) < 1 && Math.abs(p.h - h) < 1);
+        c.title = `${w}% × ${h}%`;
+        c.innerHTML = `<i style="width:${6 + w * .16}px;height:${6 + h * .16}px"></i>`;
+        c.addEventListener('click', () => {
+          current().w = w;
+          current().h = h;
+          sync();
+        });
+        m.appendChild(c);
+      });
+    });
+  }
+
+  function sync() {
+    renderFrame();
+    renderList();
+    if (variant === 'a') syncA();
+    if (variant === 'c') renderMatrix();
+  }
+
+  // ---- variant switching ----
+  document.querySelectorAll('.switcher button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      variant = btn.dataset.variant;
+      document.querySelectorAll('.switcher button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+      ['a', 'b', 'c'].forEach(v => { document.getElementById('panel-' + v).hidden = v !== variant; });
+      document.getElementById('caption').textContent = captions[variant];
+      sync();
+    });
+  });
+
+  // ---- A: chips + stepper ----
+  document.querySelectorAll('#panel-a .chips').forEach(group => {
+    const dim = group.dataset.dim;
+    group.addEventListener('click', e => {
+      if (!e.target.classList.contains('chip')) return;
+      current()[dim] = +e.target.dataset.val;
+      sync();
+    });
+  });
+  document.querySelectorAll('#panel-a .stepper').forEach(group => {
+    const dim = group.dataset.dim;
+    group.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const next = Math.round((current()[dim] + (+btn.dataset.step)) / 5) * 5;
+      current()[dim] = Math.min(100, Math.max(10, next));
+      sync();
+    });
+  });
+
+  // ---- B: drag corners ----
+  let drag = null;
+  stage.addEventListener('pointerdown', e => {
+    if (variant !== 'b' || !e.target.classList.contains('handle')) return;
+    e.preventDefault();
+    const p = current();
+    const dirX = e.target.classList.contains('tl') || e.target.classList.contains('bl') ? -1 : 1;
+    const dirY = e.target.classList.contains('tl') || e.target.classList.contains('tr') ? -1 : 1;
+    drag = { x: e.clientX, y: e.clientY, w: p.w, h: p.h, dirX, dirY };
+    stage.classList.add('dragging');
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const rect = stage.getBoundingClientRect();
+    const dx = (e.clientX - drag.x) / rect.width * 200 * drag.dirX;
+    const dy = (e.clientY - drag.y) / rect.height * 200 * drag.dirY;
+    const snap = v => Math.min(100, Math.max(10, Math.round(v / 5) * 5));
+    const p = current();
+    p.w = snap(drag.w + dx);
+    p.h = snap(drag.h + dy);
+    sync();
+  });
+  const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  // ---- B: capture current window (mock) ----
+  const toast = document.getElementById('captureToast');
+  document.getElementById('captureBtn').addEventListener('click', () => {
+    const p = current();
+    p.w = 68;
+    p.h = 82;
+    sync();
+    toast.textContent = '已读取当前窗口：68% × 82%';
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 1800);
+  });
+
+  // ---- add preset ----
+  addBtn.addEventListener('click', () => {
+    if (presets.length >= 5) return;
+    presets.push({ w: 60, h: 70 });
+    active = presets.length - 1;
+    sync();
+  });
+
+  document.getElementById('caption').textContent = captions.a;
+  sync();
+</script>
+</body>
+</html>

@@ -32,7 +32,10 @@ final class AccessibilityWindowService: @unchecked Sendable {
     }
 
     @MainActor
-    func focusedWindow(completion: @escaping @Sendable (WindowIdentity?) -> Void) {
+    func focusedWindow(
+        preferredProcessID: pid_t? = nil,
+        completion: @escaping @Sendable (WindowIdentity?) -> Void
+    ) {
         let screens = NSScreen.screens.compactMap { ScreenGeometry(screen: $0) }
         let frontmostProcessID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         queue.async {
@@ -46,6 +49,9 @@ final class AccessibilityWindowService: @unchecked Sendable {
             let focusedUIElement = self.axElement(self.attribute(system, kAXFocusedUIElementAttribute))
 
             var processIDs: [pid_t] = []
+            if let preferredProcessID {
+                processIDs.append(preferredProcessID)
+            }
             if let focusedApplication {
                 var processID: pid_t = 0
                 if AXUIElementGetPid(focusedApplication, &processID) == .success {

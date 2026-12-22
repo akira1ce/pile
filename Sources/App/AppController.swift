@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 @MainActor
@@ -20,6 +21,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var featureTourWindow: NSWindow?
     private static let featureTourSeenKey = "pile.onboarding.featureTourSeen"
     private var isSettingsClosePromptPresented = false
+    private var captureTargetProcessID: pid_t?
     private var observers: [NSObjectProtocol] = []
     private var isReady = false
     private var suppressWindowPresentation = false
@@ -72,6 +74,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let window = notification.object as? NSWindow else { return }
         if window === preferencesWindow {
             preferencesWindow = nil
+            captureTargetProcessID = nil
         }
         if window === featureTourWindow {
             featureTourWindow = nil
@@ -308,9 +311,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var shortcutsEnabledMessage: String {
         let modifier = preferences.preferences.modifier.symbol
-        let count = preferences.preferences.presets.count
-        let expand = preferences.preferences.expandMode.title
-        return "快捷键已启用：\(modifier) + 1–\(count) 居中，\(modifier) + · \(expand) / 收起，\(modifier) + Tab 切换窗口"
+        return "快捷键已启用（\(modifier)）"
     }
 
     private func leaveReadyState() {
@@ -328,6 +329,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let monitor = focusMonitor ?? OptionTabMonitor()
         focusMonitor = monitor
         return monitor.start(
+            modifier: preferences.preferences.modifier,
             isSwitching: { [weak self] in self?.focusSwitcher.isActive ?? false },
             containsPoint: { [weak self] point in self?.focusSwitcher.contains(point) ?? false },
             onStep: { [weak self] reverse in self?.focusSwitchStep(reverse: reverse) },
@@ -376,7 +378,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 800, height: 620),
+            contentRect: NSRect(x: 0, y: 0, width: 420, height: 520),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -386,11 +388,68 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.contentView = NSHostingView(rootView: SettingsView(store: preferences, updates: updates))
+        window.contentView = NSHostingView(rootView: SettingsView(
+            store: preferences,
+            updates: updates,
+            onPreferredContentSizeChange: { [weak self] size in
+                self?.resizePreferencesWindow(to: size)
+            },
+            onCaptureWindowSize: { [weak self] apply in
+                self?.captureWindowSize(apply)
+            }
+        ))
+        if let frontmost = NSWorkspace.shared.frontmostApplication,
+           frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+            captureTargetProcessID = frontmost.processIdentifier
+        }
         window.center()
         preferencesWindow = window
         NSApplication.shared.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    private func captureWindowSize(_ apply: @escaping @MainActor (Double, Double) -> Void) {
+        guard accessibility.isTrusted() else { return }
+        accessibility.focusedWindow(preferredProcessID: captureTargetProcessID) { focused in
+            Task { @MainActor in
+                guard let focused,
+                      focused.isStandard,
+                      !focused.isFullScreen,
+                      !focused.isMinimized,
+                      let screen = NSScreen.screens.first(where: {
+                          ScreenGeometry(screen: $0)?.uuid == focused.screenUUID
+                      }),
+                      let geometry = ScreenGeometry(screen: screen),
+                      geometry.usableFrame.width > 0,
+                      geometry.usableFrame.height > 0 else { return }
+                let width = focused.frame.width / geometry.usableFrame.width * 100
+                let height = focused.frame.height / geometry.usableFrame.height * 100
+                apply(
+                    min(100, max(1, (width / 5).rounded() * 5)),
+                    min(100, max(1, (height / 5).rounded() * 5))
+                )
+            }
+        }
+    }
+
+    private func resizePreferencesWindow(to size: CGSize) {
+        guard let window = preferencesWindow else { return }
+        let centerX = window.frame.midX
+        let top = window.frame.maxY
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        if let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
+            frame.size.width = min(frame.width, visibleFrame.width)
+            frame.size.height = min(frame.height, visibleFrame.height)
+            frame.origin.x = min(max(centerX - frame.width / 2, visibleFrame.minX), visibleFrame.maxX - frame.width)
+            frame.origin.y = min(max(top - frame.height, visibleFrame.minY), visibleFrame.maxY - frame.height)
+        } else {
+            frame.origin = NSPoint(x: centerX - frame.width / 2, y: top - frame.height)
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.24
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().setFrame(frame, display: true)
+        }
     }
 
     private func showFeatureTour(openSettingsWhenDone: Bool) {

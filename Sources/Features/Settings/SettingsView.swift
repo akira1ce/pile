@@ -3,8 +3,8 @@ import SwiftUI
 
 private enum SettingsCategory: String, CaseIterable, Identifiable {
     case general
-    case expand
     case presets
+    case expand
     case about
 
     var id: String { rawValue }
@@ -12,36 +12,27 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: "通用"
-        case .expand: "展开方式"
-        case .presets: "窗口预设"
-        case .about: "关于 pile"
-        }
-    }
-
-    var subtitle: String {
-        switch self {
-        case .general: "调整快捷键修饰键与窗口动画，修改后立即生效"
-        case .expand: "设置收起后再次触发时采用的展开方式"
-        case .presets: "数字键按列表顺序对应，最多添加五个预设"
-        case .about: "版本信息与项目说明"
+        case .presets: "预设"
+        case .expand: "展开"
+        case .about: "关于"
         }
     }
 
     var symbol: String {
         switch self {
-        case .general: "gearshape.fill"
-        case .expand: "rectangle.stack.fill"
-        case .presets: "square.grid.2x2.fill"
-        case .about: "info.circle.fill"
+        case .general: "slider.horizontal.3"
+        case .presets: "square.grid.2x2"
+        case .expand: "square.on.square"
+        case .about: "info.circle"
         }
     }
 
-    var tint: Color {
+    var preferredContentSize: CGSize {
         switch self {
-        case .general: .gray
-        case .expand: .blue
-        case .presets: .teal
-        case .about: .gray
+        case .general: CGSize(width: 420, height: 500)
+        case .presets: CGSize(width: 420, height: 600)
+        case .expand: CGSize(width: 420, height: 600)
+        case .about: CGSize(width: 420, height: 400)
         }
     }
 }
@@ -50,530 +41,675 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var store: PreferencesStore
     @ObservedObject var updates: UpdateController
+    let onPreferredContentSizeChange: @MainActor (CGSize) -> Void
+    let onCaptureWindowSize: @MainActor (@escaping @MainActor (Double, Double) -> Void) -> Void
+
     @State private var selection: SettingsCategory = .general
+    @State private var selectedPresetID: UUID?
     @State private var launchAtLoginEnabled = LaunchAtLogin.isEnabled
     @State private var launchAtLoginRequiresApproval = LaunchAtLogin.requiresApproval
     @State private var launchAtLoginError: String?
+    @State private var captureMessage: String?
+
+    init(
+        store: PreferencesStore,
+        updates: UpdateController,
+        onPreferredContentSizeChange: @escaping @MainActor (CGSize) -> Void = { _ in },
+        onCaptureWindowSize: @escaping @MainActor (@escaping @MainActor (Double, Double) -> Void) -> Void = { _ in }
+    ) {
+        self.store = store
+        self.updates = updates
+        self.onPreferredContentSizeChange = onPreferredContentSizeChange
+        self.onCaptureWindowSize = onCaptureWindowSize
+    }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-                .frame(width: 190)
-                .background(Color(nsColor: .underPageBackgroundColor))
-
-            Divider()
-
+        VStack(spacing: 0) {
+            titleBar
+            tabBar
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(height: 1)
             detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(selection)
+                .transition(.opacity)
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .font(.system(size: 13))
         .ignoresSafeArea(.container, edges: .top)
         .onAppear {
             refreshLaunchAtLoginState()
+            onPreferredContentSizeChange(selection.preferredContentSize)
         }
-    }
-
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            // Leaves the traffic lights alone; the sidebar is fixed and never collapses.
-            Color.clear
-                .frame(height: 32)
-
-            sidebarSectionLabel("设置")
-            ForEach([SettingsCategory.general, .expand, .presets]) { category in
-                sidebarRow(category)
+        .onChange(of: selection) { _, category in
+            onPreferredContentSizeChange(category.preferredContentSize)
+        }
+        .onChange(of: store.preferences.presets) { _, presets in
+            if selectedPresetID == nil || !presets.contains(where: { $0.id == selectedPresetID }) {
+                selectedPresetID = presets.first?.id
             }
-
-            sidebarSectionLabel("应用")
-            sidebarRow(.about)
-
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
     }
 
-    private func sidebarSectionLabel(_ title: String) -> some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 8)
-            .padding(.top, 10)
-            .padding(.bottom, 5)
+    private var titleBar: some View {
+        HStack {
+            Spacer()
+            Text("pile")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.primary.opacity(0.85))
+            Spacer()
+        }
+        .frame(height: 30)
+        .background(Color(nsColor: .underPageBackgroundColor))
     }
 
-    private func sidebarRow(_ category: SettingsCategory) -> some View {
+    private var tabBar: some View {
+        HStack(spacing: 6) {
+            ForEach(SettingsCategory.allCases) { category in
+                tabButton(category)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 10)
+        .background(Color(nsColor: .underPageBackgroundColor))
+    }
+
+    private func tabButton(_ category: SettingsCategory) -> some View {
         let isSelected = selection == category
         return Button {
-            selection = category
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: category.symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
-                    .background(
-                        category.tint.gradient,
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    )
-
-                Text(category.title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-
-                Spacer(minLength: 0)
+            withAnimation(.easeInOut(duration: 0.18)) {
+                selection = category
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: category.symbol)
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                Text(category.title)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+            }
+            .frame(width: 78, height: 50)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.12) : .clear)
+                isSelected ? Color.primary.opacity(0.09) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
             )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(category.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder private var detail: some View {
         switch selection {
         case .general: generalPage
-        case .expand: expandPage
         case .presets: presetsPage
+        case .expand: expandPage
         case .about: aboutPage
         }
     }
 
-    private func page<Content: View>(
-        _ category: SettingsCategory,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
+    private func page<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
                 content()
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 18)
-            .padding(.bottom, 24)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            pageHeader(category)
-                .padding(.horizontal, 24)
-                .padding(.top, 16)
-                .padding(.bottom, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fadingMaterialBackground()
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private func pageHeader(_ category: SettingsCategory) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: category.symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(
-                    category.tint.gradient,
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                )
-            VStack(alignment: .leading, spacing: 2) {
-                Text(category.title)
-                    .font(.system(size: 20, weight: .semibold))
-                Text(category.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
+    // MARK: - 通用
 
     private var generalPage: some View {
-        page(.general) {
-            sectionHeading(title: "使用习惯", subtitle: "修改后立即生效")
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Label("快捷键修饰键", systemImage: "command")
-                        Text("所有快捷键共用这一个修饰键")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
+        page {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("快捷键修饰键")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                     modifierPicker
-                        .frame(width: 164)
+                }
+                .padding(14)
+
+                groupDivider
+
+                preferenceRow(
+                    title: "窗口动画",
+                    subtitle: "居中和展开时平滑移动与缩放",
+                    symbol: "sparkles"
+                ) {
+                    Toggle("窗口动画", isOn: Binding(
+                        get: { store.preferences.animationsEnabled },
+                        set: { store.setAnimationsEnabled($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
                 }
 
-                Divider()
+                groupDivider
 
-                Toggle(isOn: Binding(
-                    get: { store.preferences.animationsEnabled },
-                    set: { store.setAnimationsEnabled($0) }
-                )) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Label("窗口动画", systemImage: "move.3d")
-                        Text("居中和展开时平滑移动与缩放窗口")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                preferenceRow(
+                    title: "登录时启动",
+                    subtitle: launchAtLoginDescription,
+                    symbol: "power"
+                ) {
+                    Toggle("登录时启动", isOn: Binding(
+                        get: { launchAtLoginEnabled },
+                        set: { setLaunchAtLogin($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
                 }
-                .toggleStyle(.switch)
-
-                Divider()
-
-                Toggle(isOn: Binding(
-                    get: { launchAtLoginEnabled },
-                    set: { setLaunchAtLogin($0) }
-                )) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Label("登录时启动", systemImage: "power")
-                        Text(launchAtLoginDescription)
-                            .font(.caption)
-                            .foregroundStyle(launchAtLoginError == nil ? Color.secondary : Color.red)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .toggleStyle(.switch)
             }
-            .padding(18)
-            .settingsCard()
+            .settingsGroup()
 
-            VStack(alignment: .leading, spacing: 10) {
-                sectionHeading(title: "快捷键", subtitle: "居中和收起 / 展开需先关闭设置；窗口切换随时可用")
-                shortcutCard
+            VStack(spacing: 0) {
+                shortcutRow(title: "居中窗口", keys: "\(store.preferences.modifier.symbol) + 1–\(store.preferences.presets.count)")
+                groupDivider
+                shortcutRow(title: "\(store.preferences.expandMode.title) / 收起", keys: "\(store.preferences.modifier.symbol) + ·")
+                groupDivider
+                shortcutRow(title: "切换窗口", keys: "\(store.preferences.modifier.symbol) + Tab")
             }
+            .settingsGroup()
         }
     }
 
-    private var shortcutCard: some View {
-        let modifier = store.preferences.modifier.symbol
-        let count = store.preferences.presets.count
-        return VStack(spacing: 0) {
-            shortcutRow(
-                title: "居中窗口",
-                keys: "\(modifier) + 1–\(count)"
-            )
-            Divider()
-                .padding(.leading, 16)
-            shortcutRow(
-                title: "\(store.preferences.expandMode.title) / 收起",
-                keys: "\(modifier) + ·"
-            )
-            Divider()
-                .padding(.leading, 16)
-            shortcutRow(
-                title: "切换窗口",
-                keys: "\(modifier) + Tab"
-            )
+    private func preferenceRow<Control: View>(
+        title: String,
+        subtitle: String,
+        symbol: String,
+        @ViewBuilder control: () -> Control
+    ) -> some View {
+        let subtitleColor: Color = title == "登录时启动" && launchAtLoginError != nil ? .red : .secondary
+        return HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundStyle(subtitleColor)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            control()
         }
-        .settingsCard()
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private var modifierPicker: some View {
+        HStack(spacing: 2) {
+            ForEach(HotKeyModifier.allCases) { modifier in
+                let isSelected = store.preferences.modifier == modifier
+                Button {
+                    store.setModifier(modifier)
+                } label: {
+                    Text(modifierLabel(modifier))
+                        .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .background(
+                            isSelected ? Color(nsColor: .windowBackgroundColor) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        )
+                        .shadow(color: isSelected ? Color.black.opacity(0.12) : .clear, radius: 1, y: 1)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(modifier.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
+    private func modifierLabel(_ modifier: HotKeyModifier) -> String {
+        switch modifier {
+        case .option: "⌥ Option"
+        case .control: "⌃ Control"
+        case .shift: "⇧ Shift"
+        }
     }
 
     private func shortcutRow(title: String, keys: String) -> some View {
         HStack {
             Text(title)
+                .font(.system(size: 13, weight: .medium))
             Spacer()
-            Text(keys)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    Color.primary.opacity(0.07),
-                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                )
+            keyCaps(keys)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
-    }
-
-    private var expandPage: some View {
-        page(.expand) {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Label("排列方式", systemImage: "square.on.square.squareshape")
-                    Text("收起后再次触发，按固定间距排列窗口")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                expandModePicker
-                expandModePreview
-                Divider()
-                stackedGapSettings
-            }
-            .padding(18)
-            .settingsCard()
-        }
-    }
-
-    private var expandModePicker: some View {
-        Picker("展开模式", selection: Binding(
-            get: { store.preferences.expandMode },
-            set: { store.setExpandMode($0) }
-        )) {
-            ForEach(LayoutMode.expandModes) { mode in
-                Text(mode.title)
-                    .tag(mode)
-            }
-        }
-        .labelsHidden()
-        .settingsPickerStyle()
-    }
-
-    private var expandModePreview: some View {
-        GeometryReader { geometry in
-            let base = WindowFrame(x: (geometry.size.width - 120) / 2, y: 16, width: 120, height: 72)
-            let screen = ScreenGeometry(uuid: "preview", usableFrame: WindowFrame(x: 0, y: 0, width: geometry.size.width, height: geometry.size.height))
-            let windows = (0..<3).map { LayoutWindow(id: String($0), frame: base) }
-            if let arrangement = WindowGeometry.arrangement(
-                windows: windows, focusedWindowID: "0", base: base,
-                spacing: store.preferences.stacked.gap, screen: screen,
-                mode: store.preferences.expandMode
-            ) {
-                ZStack(alignment: .topLeading) {
-                    ForEach(arrangement.targets.reversed(), id: \.windowID) { target in
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(Color(nsColor: .controlBackgroundColor))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1)
-                            }
-                            .frame(width: target.frame.width, height: target.frame.height)
-                            .offset(x: target.frame.x, y: target.frame.y)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-        }
-        .frame(height: 144)
-        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10))
-        .accessibilityHidden(true)
-    }
-
-    private var stackedGapSettings: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("排列间距", systemImage: store.preferences.expandMode.symbol)
-                Spacer()
-                valueBadge("\(Int(store.preferences.stacked.gap)) pt")
-            }
-            Slider(
-                value: Binding(
-                    get: { store.preferences.stacked.gap },
-                    set: { store.setStackedGap($0) }
-                ),
-                in: 2...20
-            )
-            HStack {
-                Text("2 pt")
-                Spacer()
-                Text("20 pt")
-            }
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-        }
-    }
-
-    private var modifierPicker: some View {
-        modifierPickerControl.settingsPickerStyle()
-    }
-
-    private var modifierPickerControl: some View {
-        Picker("快捷键修饰键", selection: Binding(
-            get: { store.preferences.modifier },
-            set: { store.setModifier($0) }
-        )) {
-            ForEach(HotKeyModifier.allCases) { modifier in
-                Text(modifier.symbol)
-                    .tag(modifier)
-                    .help(modifier.title)
-            }
-        }
-        .labelsHidden()
-    }
-
-    private var presetsPage: some View {
-        page(.presets) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("预设列表")
-                        .font(.headline)
-                    Text("拖动滑块或输入百分比，修改后立即生效")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button {
-                    store.addPreset()
-                } label: {
-                    Label("添加", systemImage: "plus")
-                }
-                .disabled(store.preferences.presets.count >= 5)
-            }
-
-            VStack(spacing: 0) {
-                ForEach(store.preferences.presets) { preset in
-                    let index = store.preferences.presets.firstIndex(where: { $0.id == preset.id }) ?? 0
-                    if index > 0 {
-                        Divider().padding(.horizontal, 16)
-                    }
-                    presetCard(index: index, preset: preset)
-                }
-            }
-            .settingsCard()
-        }
-    }
-
-    private func presetCard(index: Int, preset: WindowPresetSettings) -> some View {
-        HStack(spacing: 16) {
-            presetPreview(preset)
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("\(store.preferences.modifier.symbol) \(index + 1)")
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
-                        .accessibilityLabel("预设 \(index + 1)，快捷键 \(store.preferences.modifier.title) 加 \(index + 1)")
-
-                    Spacer()
-
-                    Menu {
-                        Button("删除预设", role: .destructive) {
-                            store.removePreset(id: preset.id)
-                        }
-                        .disabled(store.preferences.presets.count <= 1)
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .frame(width: 24, height: 20)
-                            .contentShape(Rectangle())
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .accessibilityLabel("预设 \(index + 1) 的操作")
-                    .help("预设操作")
-                }
-
-                percentageSlider(
-                    title: "宽度",
-                    value: Binding(
-                        get: { store.widthPercent(for: preset.id) ?? preset.widthPercent },
-                        set: { store.setWidth($0, for: preset.id) }
-                    )
-                )
-                percentageSlider(
-                    title: "高度",
-                    value: Binding(
-                        get: { store.heightPercent(for: preset.id) ?? preset.heightPercent },
-                        set: { store.setHeight($0, for: preset.id) }
-                    )
-                )
-            }
-        }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.vertical, 12)
     }
 
-    private func presetPreview(_ preset: WindowPresetSettings) -> some View {
+    private func keyCaps(_ keys: String) -> some View {
+        let parts = keys.components(separatedBy: " + ")
+        return HStack(spacing: 4) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                if index > 0 {
+                    Text("+")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+                Text(part)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+        }
+    }
+
+    // MARK: - 预设
+
+    private var selectedPreset: WindowPresetSettings? {
+        store.preferences.presets.first { $0.id == selectedPresetID } ?? store.preferences.presets.first
+    }
+
+    private var presetsPage: some View {
+        page {
+            VStack(spacing: 6) {
+                ForEach(Array(store.preferences.presets.enumerated()), id: \.element.id) { index, preset in
+                    presetRow(index: index, preset: preset)
+                }
+            }
+
+            Button {
+                store.addPreset()
+                selectedPresetID = store.preferences.presets.last?.id
+            } label: {
+                Label("添加预设", systemImage: "plus")
+                    .font(.system(size: 12))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 34)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(store.preferences.presets.count >= 5 ? Color.secondary.opacity(0.5) : Color.secondary)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [4]))
+            )
+            .disabled(store.preferences.presets.count >= 5)
+            .padding(.top, 2)
+
+            if let preset = selectedPreset {
+                presetStage(preset)
+            }
+
+            Button {
+                captureMessage = nil
+                onCaptureWindowSize { width, height in
+                    guard let preset = selectedPreset else { return }
+                    store.setWidth(width, for: preset.id)
+                    store.setHeight(height, for: preset.id)
+                    captureMessage = "已读取当前窗口：\(Int(width))% × \(Int(height))%"
+                }
+            } label: {
+                Label("读取当前窗口大小", systemImage: "rectangle.dashed")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 34)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.regular)
+
+            if let captureMessage {
+                Text(captureMessage)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(maxWidth: .infinity)
+            }
+
+            Text("拖动预览框四角调整，自动吸附 5%")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func presetRow(index: Int, preset: WindowPresetSettings) -> some View {
+        let isSelected = preset.id == selectedPreset?.id
+        return HStack(spacing: 10) {
+            Text("\(index + 1)")
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(isSelected ? .white : .primary)
+                .frame(width: 22, height: 22)
+                .background(isSelected ? Color.accentColor : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+
+            presetThumb(width: preset.widthPercent, height: preset.heightPercent, size: CGSize(width: 40, height: 26))
+
+            Text("\(Int(preset.widthPercent))% × \(Int(preset.heightPercent))%")
+                .font(.system(size: 12))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                store.removePreset(id: preset.id)
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 12))
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .opacity(isSelected ? 1 : 0.45)
+            .disabled(store.preferences.presets.count <= 1)
+            .accessibilityLabel("删除预设 \(index + 1)")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            isSelected ? Color(nsColor: .windowBackgroundColor) : Color.primary.opacity(0.035),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { selectedPresetID = preset.id }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func presetThumb(width: Double, height: Double, size: CGSize) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.primary.opacity(0.04))
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color.accentColor.opacity(0.12))
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color.primary.opacity(0.05))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 3)
-                        .strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+                }
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(Color.accentColor.opacity(0.18))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 1)
                 }
                 .frame(
-                    width: max(3, 104 * preset.widthPercent / 100),
-                    height: max(3, 64 * preset.heightPercent / 100)
+                    width: max(8, size.width * width / 100),
+                    height: max(6, size.height * height / 100)
                 )
         }
-        .frame(width: 104, height: 64)
+        .frame(width: size.width, height: size.height)
         .accessibilityHidden(true)
     }
 
-    private func percentageSlider(title: String, value: Binding<Double>) -> some View {
-        HStack(spacing: 10) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(width: 28, alignment: .leading)
-            Slider(value: value, in: 1...100)
-                .accessibilityLabel(title)
-            TextField(title, value: value, format: .number.precision(.fractionLength(0)))
-                .textFieldStyle(.roundedBorder)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .frame(width: 44)
-                .accessibilityLabel("\(title)百分比")
-            Text("%")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    private func presetStage(_ preset: WindowPresetSettings) -> some View {
+        GeometryReader { geometry in
+            let stageSize = geometry.size
+            let frameWidth = max(0.12, preset.widthPercent / 100) * (stageSize.width - 16)
+            let frameHeight = max(0.12, preset.heightPercent / 100) * (stageSize.height - 16)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.primary.opacity(0.045))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: [4]))
+                            .padding(8)
+                    }
+
+                let originX = (stageSize.width - frameWidth) / 2
+                let originY = (stageSize.height - frameHeight) / 2
+                ZStack {
+                    Text("\(Int(preset.widthPercent)) × \(Int(preset.heightPercent))")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.accentColor)
+                }
+                .frame(width: frameWidth, height: frameHeight)
+                .background(
+                    Color.accentColor.opacity(0.14),
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 1.5)
+                }
+                .overlay(alignment: .topLeading) { resizeHandle(corner: .topLeading) }
+                .overlay(alignment: .topTrailing) { resizeHandle(corner: .topTrailing) }
+                .overlay(alignment: .bottomLeading) { resizeHandle(corner: .bottomLeading) }
+                .overlay(alignment: .bottomTrailing) { resizeHandle(corner: .bottomTrailing) }
+                .offset(x: originX, y: originY)
+            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(height: 172)
+        .accessibilityHidden(true)
     }
 
-    private var aboutPage: some View {
-        page(.about) {
-            HStack(spacing: 16) {
-                appIcon
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        Text("pile")
-                            .font(.system(size: 22, weight: .semibold))
-                        Text(appVersion)
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(Color.primary.opacity(0.05), in: Capsule())
+    private enum ResizeCorner {
+        case topLeading, topTrailing, bottomLeading, bottomTrailing
+    }
+
+    private func resizeHandle(corner: ResizeCorner) -> some View {
+        Circle()
+            .fill(Color(nsColor: .windowBackgroundColor))
+            .frame(width: 14, height: 14)
+            .overlay {
+                Circle()
+                    .strokeBorder(Color.accentColor, lineWidth: 1.5)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 1.5, y: 1)
+            .offset(
+                x: corner == .topLeading || corner == .bottomLeading ? -7 : 7,
+                y: corner == .topLeading || corner == .topTrailing ? -7 : 7
+            )
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard let preset = selectedPreset else { return }
+                        let dx = corner == .topLeading || corner == .bottomLeading ? -1.0 : 1.0
+                        let dy = corner == .topLeading || corner == .topTrailing ? -1.0 : 1.0
+                        let width = store.widthPercent(for: preset.id) ?? preset.widthPercent
+                        let height = store.heightPercent(for: preset.id) ?? preset.heightPercent
+                        let snap: (Double) -> Double = { value in
+                            min(100, max(10, (value / 5).rounded() * 5))
+                        }
+                        store.setWidth(snap(width + value.translation.width / 4 * dx), for: preset.id)
+                        store.setHeight(snap(height + value.translation.height / 2.6 * dy), for: preset.id)
                     }
-                    Text("把当前屏幕的窗口摆整齐。")
+            )
+    }
+
+    // MARK: - 展开
+
+    private var expandPage: some View {
+        page {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("排列方式")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(store.preferences.expandMode.title)
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                    Picker("排列方式", selection: Binding(
+                        get: { store.preferences.expandMode },
+                        set: { store.setExpandMode($0) }
+                    )) {
+                        ForEach(LayoutMode.expandModes) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                }
+                .padding(14)
+
+                groupDivider
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("窗口间距")
+                            .font(.system(size: 13, weight: .medium))
+                        Spacer()
+                        Text("\(Int(store.preferences.stacked.gap)) pt")
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(
+                        value: Binding(
+                            get: { store.preferences.stacked.gap },
+                            set: { store.setStackedGap($0) }
+                        ),
+                        in: 2...20,
+                        step: 2
+                    )
+                    HStack {
+                        Text("2 pt")
+                        Spacer()
+                        Text("20 pt")
+                    }
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                }
+                .padding(14)
+            }
+            .settingsGroup()
+
+            expandStage
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.preferences.expandMode.title + "排列")
+                    .font(.system(size: 13, weight: .semibold))
+                Text(expandModeDescription)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 2)
+        }
+    }
+
+    private var expandModeDescription: String {
+        switch store.preferences.expandMode {
+        case .vertical: "窗口上下错开，露出标题栏"
+        case .horizontal: "窗口左右错开，露出标题栏"
+        default: "窗口依次错开，露出标题栏，方便切换"
+        }
+    }
+
+    private var expandStage: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let windowWidth = size.width * 0.46
+            let windowHeight = size.height * 0.58
+            let gap = store.preferences.stacked.gap
+            let step = 6 + gap * 1.6
+            let shiftX = store.preferences.expandMode == .vertical ? 0.0 : step
+            let shiftY = store.preferences.expandMode == .horizontal ? 0.0 : step
+            let originX = (size.width - (windowWidth + shiftX * 2)) / 2
+            let originY = (size.height - (windowHeight + shiftY * 2)) / 2
+
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.primary.opacity(0.045))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: [4]))
+                            .padding(8)
+                    }
+
+                ForEach(Array((0..<3).reversed()), id: \.self) { index in
+                    windowShape(width: windowWidth, height: windowHeight)
+                        .offset(x: originX + shiftX * Double(index), y: originY + shiftY * Double(index))
+                }
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+        }
+        .frame(height: 196)
+        .accessibilityHidden(true)
+    }
+
+    private func windowShape(width: Double, height: Double) -> some View {
+        RoundedRectangle(cornerRadius: 7, style: .continuous)
+            .fill(Color(nsColor: .windowBackgroundColor))
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+            }
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
+                    .frame(height: 9)
+            }
+            .frame(width: width, height: height)
+            .shadow(color: .black.opacity(0.08), radius: 3, y: 2)
+    }
+
+    // MARK: - 关于
+
+    private var aboutPage: some View {
+        page {
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    appIcon
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("pile")
+                            .font(.system(size: 19, weight: .bold))
+                        Text("把当前屏幕的窗口摆整齐。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(appVersion)
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
+                .padding(16)
             }
-            .padding(20)
-            .settingsCard()
+            .settingsGroup()
 
-            VStack(alignment: .leading, spacing: 10) {
-                sectionHeading(title: "软件更新", subtitle: "查看新版本说明，再确认下载与安装")
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("当前版本 \(appVersion)")
-                                .fontWeight(.medium)
-                            Text("安装完成后会重新启动 pile")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("检查更新…") {
-                            updates.checkForUpdates()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!updates.canCheckForUpdates)
-                    }
-                    Divider()
-                    Toggle(isOn: Binding(
+            VStack(spacing: 0) {
+                preferenceRow(
+                    title: "自动检查更新",
+                    subtitle: "发现新版时提醒你，安装由你确认",
+                    symbol: "arrow.down.circle"
+                ) {
+                    Toggle("自动检查更新", isOn: Binding(
                         get: { updates.automaticallyChecksForUpdates },
                         set: { updates.setAutomaticallyChecksForUpdates($0) }
-                    )) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("自动检查更新")
-                            Text("发现新版时提醒你，下载和安装由你确认")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    ))
+                    .labelsHidden()
                     .toggleStyle(.switch)
                 }
-                .padding(18)
-                .settingsCard()
+
+                groupDivider
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("检查更新")
+                            .font(.system(size: 13, weight: .medium))
+                        Text("查看是否有新的 pile 版本")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("检查更新…") {
+                        updates.checkForUpdates()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(!updates.canCheckForUpdates)
+                }
+                .padding(14)
             }
+            .settingsGroup()
         }
     }
 
@@ -583,12 +719,12 @@ struct SettingsView: View {
             Image(nsImage: image)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 56, height: 56)
+                .frame(width: 52, height: 52)
         } else {
             Image(systemName: "rectangle.3.group")
-                .font(.system(size: 36))
+                .font(.system(size: 34))
                 .foregroundStyle(.secondary)
-                .frame(width: 56, height: 56)
+                .frame(width: 52, height: 52)
         }
     }
 
@@ -619,35 +755,19 @@ struct SettingsView: View {
         launchAtLoginRequiresApproval = LaunchAtLogin.requiresApproval
     }
 
-    private func sectionHeading(title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.headline)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func valueBadge(_ value: String) -> some View {
-        Text(value)
-            .font(.system(size: 12, weight: .medium, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
-            .frame(minWidth: 48, alignment: .trailing)
+    private var groupDivider: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(0.08))
+            .frame(height: 1)
     }
 }
 
 private extension View {
-    func settingsCard() -> some View {
-        background(Color(nsColor: .controlBackgroundColor).opacity(0.75), in: RoundedRectangle(cornerRadius: 14))
+    func settingsGroup() -> some View {
+        background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
             }
-    }
-
-    func settingsPickerStyle() -> some View {
-        pickerStyle(.segmented)
     }
 }

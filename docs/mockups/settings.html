@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>pile 设置 · 重构稿</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bar: #f4f4f6;
+    --group: #f5f5f7;
+    --ink: #161618;
+    --muted: #74747c;
+    --faint: #a0a0a8;
+    --line: rgb(17 17 18 / 0.08);
+    --fill: rgb(17 17 18 / 0.05);
+    --fill-strong: rgb(17 17 18 / 0.09);
+    --accent: #0a84ff;
+    --stage: #f0f0f3;
+    --win: #ffffff;
+    --shadow: 0 24px 60px rgb(17 17 18 / 0.14), 0 2px 8px rgb(17 17 18 / 0.06);
+    --green: #28c840;
+    --yellow: #febc2e;
+    --red: #ff5f57;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e21;
+      --bar: #18181b;
+      --group: #26262a;
+      --ink: #f4f4f5;
+      --muted: #9a9aa2;
+      --faint: #6b6b73;
+      --line: rgb(244 244 245 / 0.09);
+      --fill: rgb(244 244 245 / 0.07);
+      --fill-strong: rgb(244 244 245 / 0.12);
+      --accent: #4da3ff;
+      --stage: #141417;
+      --win: #2c2c31;
+      --shadow: 0 24px 60px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 48px 24px;
+    background: radial-gradient(60rem 30rem at 50% -10%, rgb(17 17 18 / 0.06), transparent 65%), #fbfbfc;
+    color: var(--ink);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: radial-gradient(60rem 30rem at 50% -10%, rgb(255 255 255 / 0.05), transparent 65%), #0a0a0b; }
+  }
+
+  .window {
+    width: 420px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--line);
+  }
+
+  /* ---- title bar ---- */
+  .titlebar {
+    display: flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 12px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
+  }
+  .lights { display: flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; }
+  .lights i:nth-child(1) { background: var(--red); }
+  .lights i:nth-child(2) { background: var(--yellow); }
+  .lights i:nth-child(3) { background: var(--green); }
+  .titlebar span {
+    flex: 1;
+    text-align: center;
+    margin-right: 45px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  /* ---- tabs ---- */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px 10px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 78px;
+    height: 50px;
+    border-radius: 10px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 11px;
+    transition: background .15s, color .15s;
+  }
+  .tab svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .tab:hover { background: var(--fill); color: var(--ink); }
+  .tab[aria-selected="true"] {
+    background: var(--fill-strong);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .tab[aria-selected="true"] svg { color: var(--accent); }
+
+  /* ---- page ---- */
+  .page { padding: 16px; display: none; }
+  .page.active { display: block; animation: fade .18s ease; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  .group {
+    background: var(--group);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .group + .group { margin-top: 12px; }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row .text { flex: 1; min-width: 0; }
+  .row .title { font-size: 13px; font-weight: 500; }
+  .row .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .icon-tile {
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    border-radius: 8px;
+    background: var(--fill);
+    color: var(--muted);
+    flex: none;
+  }
+  .icon-tile svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---- switch ---- */
+  .switch {
+    position: relative;
+    width: 36px; height: 22px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--fill-strong);
+    cursor: pointer;
+    flex: none;
+    transition: background .18s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: transform .18s;
+  }
+  .switch[aria-checked="true"] { background: var(--accent); }
+  .switch[aria-checked="true"]::after { transform: translateX(14px); }
+
+  /* ---- segmented ---- */
+  .segmented {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--fill);
+  }
+  .segmented button {
+    flex: 1;
+    height: 28px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .segmented button[aria-pressed="true"] {
+    background: var(--bg);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  }
+  .modifier-row { padding: 12px 14px; display: grid; gap: 10px; }
+
+  /* ---- shortcuts ---- */
+  .keycap {
+    font: 600 11px/1 ui-monospace, "SF Mono", Menlo, monospace;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: var(--fill);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .keys { display: flex; align-items: center; gap: 4px; color: var(--faint); font-size: 11px; }
+
+  /* ---- presets ---- */
+  .preset-list { display: grid; gap: 6px; }
+  .preset {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--group);
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    color: var(--ink);
+    width: 100%;
+  }
+  .preset:hover { background: var(--fill); }
+  .preset[aria-selected="true"] {
+    background: var(--bg);
+    border-color: var(--accent);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  }
+  .preset .num {
+    width: 22px; height: 22px;
+    display: grid; place-items: center;
+    border-radius: 6px;
+    background: var(--fill-strong);
+    font: 700 12px/1 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif;
+    flex: none;
+  }
+  .preset[aria-selected="true"] .num { background: var(--accent); color: #fff; }
+  .thumb {
+    width: 40px; height: 26px;
+    border-radius: 4px;
+    background: var(--stage);
+    border: 1px solid var(--line);
+    display: grid; place-items: center;
+    flex: none;
+  }
+  .thumb b {
+    display: block;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  .preset .meta { flex: 1; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .preset .meta strong { color: var(--ink); font-weight: 600; }
+  .preset .trash {
+    border: 0; background: transparent; color: var(--faint);
+    padding: 4px; border-radius: 6px; cursor: pointer;
+    opacity: 0; display: grid; place-items: center;
+  }
+  .preset:hover .trash, .preset[aria-selected="true"] .trash { opacity: 1; }
+  .preset .trash:hover { background: var(--fill); color: var(--red); }
+  .preset .trash svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .preset-add {
+    width: 100%;
+    height: 34px;
+    margin-top: 6px;
+    border-radius: 10px;
+    border: 1px dashed var(--line);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .preset-add:hover { background: var(--fill); color: var(--ink); }
+  .preset-add:disabled { opacity: .4; cursor: default; }
+
+  /* ---- stage ---- */
+  .stage {
+    position: relative;
+    height: 172px;
+    margin-top: 14px;
+    border-radius: 12px;
+    background: var(--stage);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    touch-action: none;
+  }
+  .stage::before {
+    content: "";
+    position: absolute; inset: 8px;
+    border-radius: 8px;
+    border: 1px dashed var(--line);
+  }
+  .frame {
+    position: absolute;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--win));
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.10);
+    display: grid; place-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    transition: width .12s, height .12s, left .12s, top .12s;
+  }
+  .stage.dragging .frame { transition: none; }
+  .frame .handle {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  }
+  .frame .handle.tl { left: -7px; top: -7px; cursor: nwse-resize; }
+  .frame .handle.tr { right: -7px; top: -7px; cursor: nesw-resize; }
+  .frame .handle.bl { left: -7px; bottom: -7px; cursor: nesw-resize; }
+  .frame .handle.br { right: -7px; bottom: -7px; cursor: nwse-resize; }
+
+  .capture-row { display: grid; gap: 6px; margin-top: 12px; }
+  .btn {
+    border: 0;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 9px 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.ghost { background: var(--fill); color: var(--ink); }
+  .btn.ghost:hover { background: var(--fill-strong); }
+  .btn:disabled { opacity: .4; }
+  .hint { text-align: center; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .toast {
+    text-align: center;
+    font-size: 11px;
+    color: var(--accent);
+    height: 14px;
+    opacity: 0;
+    transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ---- expand ---- */
+  .seg-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .seg-label b { color: var(--ink); font-weight: 500; }
+  .mode-row {
+    padding: 12px 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .mode-row + .mode-row { border-top: 1px solid var(--line); }
+  .mode-caption {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 0 2px;
+  }
+  .mode-caption .title { font-size: 13px; font-weight: 600; }
+  .mode-caption .sub { font-size: 11px; color: var(--muted); }
+  .mode-caption .mode-tag {
+    margin-left: auto;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    padding: 2px 7px;
+    border-radius: 999px;
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  .mode-caption .mode-tag.show { opacity: 1; }
+
+  .hero-stage {
+    position: relative;
+    height: 196px;
+    border-radius: 12px;
+    background: var(--stage);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .hero-stage::before {
+    content: "";
+    position: absolute; inset: 8px;
+    border-radius: 8px;
+    border: 1px dashed var(--line);
+  }
+  .hero-win {
+    position: absolute;
+    border-radius: 7px;
+    background: var(--win);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+    transition: left .15s, top .15s, width .15s, height .15s;
+  }
+  .hero-win:last-child {
+    background: color-mix(in srgb, var(--accent) 16%, var(--win));
+    border-color: var(--accent);
+  }
+  .hero-win .bar {
+    height: 9px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 6px 6px 0 0;
+    background: var(--fill);
+  }
+  .gap-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .gap-head span:first-child { font-size: 13px; font-weight: 500; }
+  .gap-head output { font: 600 12px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
+  .gap-scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--faint); margin-top: -2px; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--fill-strong);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    border: 0.5px solid rgb(0 0 0 / 0.12);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+
+  /* ---- about ---- */
+  .hero { display: flex; align-items: center; gap: 14px; padding: 16px; }
+  .hero img { width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 4px 12px rgb(0 0 0 / 0.18); }
+  .hero h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .hero p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .hero .ver { margin-left: auto; font: 500 12px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
+
+  .caption { text-align: center; margin-top: 16px; font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="window" role="dialog" aria-label="pile 设置">
+  <div class="titlebar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <span>pile 设置</span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-page="general">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      通用
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-page="presets">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="11" height="7" rx="2"/><rect x="3" y="13" width="7" height="7" rx="2"/><rect x="12" y="13" width="9" height="7" rx="2"/><path d="M16 5.5v4M14 7.5h4"/></svg>
+      预设
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-page="expand">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M10 6.5h4.5a2 2 0 0 1 2 2V10M14 17.5h-4.5a2 2 0 0 1-2-2V14"/></svg>
+      展开
+    </button>
+    <button class="tab" role="tab" aria-selected="false" data-page="about">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg>
+      关于
+    </button>
+  </div>
+
+  <!-- ================= 通用 ================= -->
+  <section class="page active" data-page="general">
+    <div class="group">
+      <div class="modifier-row">
+        <div class="segmented" id="modifiers" role="group" aria-label="快捷键修饰键">
+          <button aria-pressed="true">⌥ Option</button>
+          <button aria-pressed="false">⌃ Control</button>
+          <button aria-pressed="false">⇧ Shift</button>
+        </div>
+      </div>
+      <div class="row" style="border-top:1px solid var(--line)">
+        <div class="icon-tile"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></div>
+        <div class="text"><div class="title">窗口动画</div><div class="sub">居中和展开时平滑移动与缩放</div></div>
+        <button class="switch" role="switch" aria-checked="true" aria-label="窗口动画"></button>
+      </div>
+      <div class="row">
+        <div class="icon-tile"><svg viewBox="0 0 24 24"><path d="M12 4v8"/><path d="M7 9a5 5 0 1 0 10 0"/><path d="M4 20h16"/></svg></div>
+        <div class="text"><div class="title">登录时启动</div><div class="sub">登录 macOS 后自动在菜单栏运行</div></div>
+        <button class="switch" role="switch" aria-checked="false" aria-label="登录时启动"></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="row"><div class="text"><div class="title">居中窗口</div></div><div class="keys"><span class="keycap">⌥</span>+<span class="keycap">1–3</span></div></div>
+      <div class="row"><div class="text"><div class="title">阶梯 / 收起</div></div><div class="keys"><span class="keycap">⌥</span>+<span class="keycap">·</span></div></div>
+      <div class="row"><div class="text"><div class="title">切换窗口</div></div><div class="keys"><span class="keycap">⌥</span>+<span class="keycap">Tab</span></div></div>
+    </div>
+  </section>
+
+  <!-- ================= 预设 ================= -->
+  <section class="page" data-page="presets">
+    <div class="preset-list" id="presetList"></div>
+    <button class="preset-add" id="addPreset">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span>添加预设</span>
+    </button>
+
+    <div class="stage" id="stage">
+      <div class="frame" id="frame"></div>
+    </div>
+
+    <div class="capture-row">
+      <button class="btn" id="captureBtn">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 9h8M8 13h5"/></svg>
+        读取当前窗口大小
+      </button>
+      <div class="toast" id="captureToast"></div>
+    </div>
+    <div class="hint">拖动预览框四角调整，自动吸附 5%</div>
+  </section>
+
+  <!-- ================= 展开 ================= -->
+  <section class="page" data-page="expand">
+    <div class="group">
+      <div class="mode-row">
+        <div class="seg-label"><span>排列方式</span><b id="modeLabel">阶梯</b></div>
+        <div class="segmented" id="modeSegmented" role="group" aria-label="排列方式">
+          <button aria-pressed="true" data-mode="stacked">阶梯</button>
+          <button aria-pressed="false" data-mode="vertical">纵向</button>
+          <button aria-pressed="false" data-mode="horizontal">横向</button>
+        </div>
+      </div>
+      <div class="mode-row">
+        <div class="gap-head"><span>窗口间距</span><output id="gapOut">10 pt</output></div>
+        <input id="gap" type="range" min="2" max="20" step="2" value="10">
+        <div class="gap-scale"><span>2 pt</span><span>20 pt</span></div>
+      </div>
+    </div>
+
+    <div class="hero-stage" id="heroStage" style="margin-top:12px">
+      <div class="hero-win"><div class="bar"></div></div>
+      <div class="hero-win"><div class="bar"></div></div>
+      <div class="hero-win"><div class="bar"></div></div>
+    </div>
+    <div class="mode-caption">
+      <div class="title" id="modeTitle">阶梯排列</div>
+      <div class="sub" id="modeSub">窗口依次错开，露出标题栏，方便切换</div>
+    </div>
+  </section>
+
+  <!-- ================= 关于 ================= -->
+  <section class="page" data-page="about">
+    <div class="group">
+      <div class="hero">
+        <img src="../../site/assets/appicon-256.png" alt="">
+        <div>
+          <h1>pile</h1>
+          <p>把当前屏幕的窗口摆整齐。</p>
+        </div>
+        <span class="ver">1.2.2</span>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="row">
+        <div class="icon-tile"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10l4 4 4-4M5 19h14"/></svg></div>
+        <div class="text"><div class="title">自动检查更新</div><div class="sub">发现新版时提醒你，安装由你确认</div></div>
+        <button class="switch" role="switch" aria-checked="true" aria-label="自动检查更新"></button>
+      </div>
+      <div class="row">
+        <div class="text"><div class="title">检查更新</div><div class="sub">查看是否有新的 pile 版本</div></div>
+        <button class="btn">检查更新…</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="caption">点标签切换页面 · 拖动预览框四角、调整间距可实时预览</div>
+
+<script>
+  // tabs
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t === tab));
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === tab.dataset.page));
+    });
+  });
+  document.querySelectorAll('.switch').forEach(s => s.addEventListener('click', () => {
+    s.setAttribute('aria-checked', s.getAttribute('aria-checked') !== 'true');
+  }));
+  document.querySelectorAll('.segmented').forEach(g => g.addEventListener('click', e => {
+    if (e.target.tagName !== 'BUTTON') return;
+    g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.target));
+  }));
+
+  // ---- presets ----
+  const presets = [
+    { w: 60, h: 72 },
+    { w: 72, h: 78 },
+    { w: 98, h: 98 },
+  ];
+  let active = 0;
+
+  const list = document.getElementById('presetList');
+  const addBtn = document.getElementById('addPreset');
+  const stage = document.getElementById('stage');
+  const frame = document.getElementById('frame');
+
+  function current() { return presets[active]; }
+
+  function renderList() {
+    list.innerHTML = '';
+    presets.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.className = 'preset';
+      b.setAttribute('aria-selected', i === active);
+      b.innerHTML = `
+        <span class="num">${i + 1}</span>
+        <span class="thumb"><b style="width:${Math.max(8, p.w * .34)}px;height:${Math.max(6, p.h * .22)}px"></b></span>
+        <span class="meta"><strong>${Math.round(p.w)}%</strong> × ${Math.round(p.h)}%</span>
+        <span class="trash" role="button" aria-label="删除预设 ${i + 1}" title="删除预设">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </span>`;
+      b.addEventListener('click', () => { active = i; syncPreset(); });
+      b.querySelector('.trash').addEventListener('click', e => {
+        e.stopPropagation();
+        if (presets.length <= 1) return;
+        presets.splice(i, 1);
+        active = Math.max(0, Math.min(active, presets.length - 1));
+        syncPreset();
+      });
+      list.appendChild(b);
+    });
+    addBtn.disabled = presets.length >= 5;
+    addBtn.querySelector('span').textContent = presets.length >= 5 ? '已达上限（5 个）' : '添加预设';
+  }
+
+  function renderFrame() {
+    const p = current();
+    const w = Math.max(12, p.w * 0.86);
+    const h = Math.max(12, p.h * 0.86);
+    frame.style.width = w + '%';
+    frame.style.height = h + '%';
+    frame.style.left = (100 - w) / 2 + '%';
+    frame.style.top = (100 - h) / 2 + '%';
+    frame.innerHTML = `${Math.round(p.w)} × ${Math.round(p.h)}`
+      + '<i class="handle tl"></i><i class="handle tr"></i><i class="handle bl"></i><i class="handle br"></i>';
+  }
+
+  function syncPreset() {
+    renderFrame();
+    renderList();
+  }
+
+  let drag = null;
+  stage.addEventListener('pointerdown', e => {
+    if (!e.target.classList.contains('handle')) return;
+    e.preventDefault();
+    const p = current();
+    const dirX = e.target.classList.contains('tl') || e.target.classList.contains('bl') ? -1 : 1;
+    const dirY = e.target.classList.contains('tl') || e.target.classList.contains('tr') ? -1 : 1;
+    drag = { x: e.clientX, y: e.clientY, w: p.w, h: p.h, dirX, dirY };
+    stage.classList.add('dragging');
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const rect = stage.getBoundingClientRect();
+    const dx = (e.clientX - drag.x) / rect.width * 200 * drag.dirX;
+    const dy = (e.clientY - drag.y) / rect.height * 200 * drag.dirY;
+    const snap = v => Math.min(100, Math.max(10, Math.round(v / 5) * 5));
+    const p = current();
+    p.w = snap(drag.w + dx);
+    p.h = snap(drag.h + dy);
+    syncPreset();
+  });
+  const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  const toast = document.getElementById('captureToast');
+  document.getElementById('captureBtn').addEventListener('click', () => {
+    const p = current();
+    p.w = 68;
+    p.h = 82;
+    syncPreset();
+    toast.textContent = '已读取当前窗口：68% × 82%';
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 1800);
+  });
+
+  addBtn.addEventListener('click', () => {
+    if (presets.length >= 5) return;
+    presets.push({ w: 60, h: 70 });
+    active = presets.length - 1;
+    syncPreset();
+  });
+
+  // ---- expand ----
+  let expandMode = 'stacked';
+  const modeButtons = document.querySelectorAll('#modeSegmented button');
+  const modeLabel = document.getElementById('modeLabel');
+  const modeTitle = document.getElementById('modeTitle');
+  const modeSub = document.getElementById('modeSub');
+  const heroStage = document.getElementById('heroStage');
+  const gap = document.getElementById('gap');
+  const gapOut = document.getElementById('gapOut');
+
+  const modeCopy = {
+    stacked: ['阶梯排列', '窗口依次错开，露出标题栏，方便切换'],
+    vertical: ['纵向排列', '窗口上下错开，露出标题栏'],
+    horizontal: ['横向排列', '窗口左右错开，露出标题栏'],
+  };
+
+  function renderHero() {
+    const rect = heroStage.getBoundingClientRect();
+    const g = +gap.value;
+    const wins = heroStage.querySelectorAll('.hero-win');
+    const ww = rect.width * 0.46;
+    const wh = rect.height * 0.58;
+    const step = 6 + g * 1.6;
+    const ox = (rect.width - (expandMode === 'horizontal' ? ww + step * 2 : ww)) / 2;
+    const oy = (rect.height - (expandMode === 'vertical' ? wh + step * 2 : wh)) / 2;
+    wins.forEach((win, i) => {
+      win.style.width = ww + 'px';
+      win.style.height = wh + 'px';
+      win.style.left = (ox + (expandMode === 'vertical' ? 0 : step * i)) + 'px';
+      win.style.top = (oy + (expandMode === 'horizontal' ? 0 : step * i)) + 'px';
+    });
+  }
+
+  function selectMode(mode) {
+    expandMode = mode;
+    modeButtons.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+    modeLabel.textContent = modeCopy[mode][0].replace('排列', '');
+    modeTitle.textContent = modeCopy[mode][0];
+    modeSub.textContent = modeCopy[mode][1];
+    renderHero();
+  }
+
+  modeButtons.forEach(b => b.addEventListener('click', () => selectMode(b.dataset.mode)));
+  gap.addEventListener('input', () => {
+    gapOut.textContent = gap.value + ' pt';
+    renderHero();
+  });
+  window.addEventListener('resize', renderHero);
+
+  syncPreset();
+  selectMode('stacked');
+</script>
+</body>
+</html>
