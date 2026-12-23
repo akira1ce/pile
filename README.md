@@ -4,7 +4,7 @@
 
 # pile
 
-**Three shortcuts to tidy up the windows on your current screen — center, pile, switch**
+**Four shortcuts to tidy up the windows on your current screen — center, canvas, switch**
 
 Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 
@@ -19,15 +19,16 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 ## Features
 
 - 🎯 **Presets** — Center the focused window at a preset size with the modifier plus a number key. Three presets by default, up to five; width and height are set as screen percentages
-- 🗂 **Pile / expand** — Pile every window on the current screen into a centered stack, then spread it out with another press. The stack takes the focused window's size; expansion supports diagonal, vertical, and horizontal arrangements with a shared fixed spacing
-- ⇥ **Window switcher** — Hold the modifier and press Tab for a horizontal strip in the center of the screen, so you pick a window directly instead of cycling. Hover reveals close / minimize buttons; the panel uses Liquid Glass
-- 🖥 **Menu bar app** — No Dock icon, no main window. Trigger every action, check status, and open Settings or the feature tour from the menu
+- 🗂 **Horizontal canvas** — `⌥ + ·` gathers every window on the current screen into a centered stack, then spreads them into a horizontal canvas strip with a shared gap while keeping each window's size. The active window stays centered and neighbors can extend off-screen. Press again to collapse around the current active window
+- ↔️ **Canvas switching** — While expanded, `⌥ + ⌘ + ← / →` slides the previous or next window to the center and focuses it; rapid presses retarget smoothly. Clicking a window, using the Dock, opening a URL, or pressing `⌥ + Tab` also recenters the expanded canvas on the activated window
+- ⇥ **Window switcher** — Hold the modifier and press Tab for a horizontal strip in the center of the screen, so you pick a window directly instead of cycling. Hover reveals close / minimize buttons; when a canvas is expanded the strip also lists off-screen canvas windows and recenters your pick; the panel uses Liquid Glass
+- 🖥 **Menu bar app** — No Dock icon, no main window. Trigger every action, check status, and open Settings from the menu
 - ⌨️ **Configurable shortcuts** — All shortcuts share one modifier (⌥ / ⌃ / ⇧, default ⌥) and re-register immediately when changed
 - 🚀 **Launch at login** — Powered by `SMAppService`. When launched at login it stays quietly in the menu bar
 - ⬆️ **In-app updates** — Sparkle checks GitHub releases; review the release notes and confirm download, installation and restart. Automatic checks can be disabled in About
-- 🖥 **Multiple displays** — Actions always target the current screen; the switcher uses the screen under the mouse when no window is focused
-- ✨ **Smooth animation** — Windows move first, then resize. Can be disabled in Settings
-- 🧭 **First-run guide** — Walks through the accessibility permission and plays a built-in demo; reopen it from the menu anytime
+- 🖥 **Multiple displays & desktops** — Actions target the current screen and desktop; canvas state is stored per desktop so switching back restores canvas switching, and unrelated desktops stay untouched
+- ✨ **Smooth animation** — Windows ease into new positions and sizes with the same three-step `setFrame` sequence. Can be disabled in Settings
+- 🧭 **First-run guide** — Walks through the accessibility permission on first launch; the official website has interactive demos of every shortcut
 
 ### Shortcuts
 
@@ -36,7 +37,8 @@ All shortcuts use the modifier from Settings (⌥ by default).
 | Shortcut | Action |
 | --- | --- |
 | `⌥ + 1–5` | Center the focused window at the matching preset size |
-| `⌥ + ·` | Pile / expand the windows on the current screen |
+| `⌥ + ·` | Collapse / expand the current desktop as a horizontal canvas |
+| `⌥ + ⌘ + ← / →` | While expanded, slide the previous / next window to the center and focus it |
 | `⌥ + Tab` | Open the window switcher and pick a window |
 
 After the switcher opens:
@@ -51,7 +53,7 @@ After the switcher opens:
 | Click an icon | Switch to that window |
 | Left-click outside the switcher | Cancel; the click still reaches the window underneath |
 
-> Centering and pile / expand require a focused standard window and a closed Settings window; `⌥ + Tab` works even on an empty desktop.
+> Centering and canvas actions require a focused standard window and a closed Settings window; `⌥⌘←/→` is only registered while a canvas is expanded; `⌥ + Tab` works even on an empty desktop.
 
 ## Build & Run
 
@@ -92,9 +94,9 @@ See the [release and in-app update handbook (Chinese)](docs/releasing.md) for th
 
 1. Increase both version fields in `Resources/Info.plist` and add `docs/releases/<version>.md`.
 2. Run `./Scripts/build-dmg.sh release`. It generates the DMG and stages a signed feed in `build/updates/appcast.xml`; release notes are embedded.
-3. Commit and push the release source, create a GitHub Release at that commit with the version as its tag (for example `1.2.0`), and upload `build/pile-<version>.dmg`.
-4. Run `./Scripts/publish-updates.sh`. It verifies the local signatures and downloads the uploaded asset to ensure it matches before copying the feed to `site/appcast.xml`.
-5. Commit and push the updated feed to `main`; the existing Pages workflow deploys it to `https://akira1ce.github.io/pile/appcast.xml`.
+3. Commit and push the release source.
+4. Run `./Scripts/release.sh`. It creates the GitHub Release at the version tag, uploads `build/pile-<version>.dmg`, waits for the asset, then runs `publish-updates.sh` to verify signatures and update `site/appcast.xml`.
+5. The script commits and pushes the updated feed to `main`; the existing Pages workflow deploys it to `https://akira1ce.github.io/pile/appcast.xml`. If you uploaded the release manually, run `./Scripts/publish-updates.sh` instead and commit the feed yourself.
 
 If your release tag includes `v`, set it when packaging: `PILE_RELEASE_TAG=v1.2.0 ./Scripts/build-dmg.sh release`. Upload first, then promote the feed, so users are only notified once the signed archive is available. Do not hand-edit a generated signed feed. The initial empty feed is signed during setup and reports no new updates.
 
@@ -109,16 +111,17 @@ If an updated app reports no access, quit pile, remove its old entry under Syste
 ### First run
 
 1. Launch pile and follow the guide to enable it under System Settings → Privacy & Security → Accessibility
-2. After granting access, the feature tour and Settings open automatically
+2. After granting access, Settings opens automatically
 3. Close Settings and the centering / pile shortcuts become available
 
 ## How it works & permissions
 
 - **Accessibility** — Reads window position, size, and minimized state through `AXUIElement`, and moves, resizes, closes, minimizes, focuses, and raises windows. Without access the shortcuts are unavailable and the menu offers a guide
 - **Window discovery** — Uses `CGWindowListCopyWindowInfo` for on-screen ordering, then matches AX windows by title and role. Only standard windows on the current screen are kept, in front-to-back order
-- **Global shortcuts** — Presets and `·` use Carbon `RegisterEventHotKey`; `⌥ + Tab` needs press / release semantics, so it goes through a session-level `CGEvent` tap that is re-enabled automatically if the system disables it
+- **Global shortcuts** — Presets and `·` use Carbon `RegisterEventHotKey`; `⌥ + ⌘ + ← / →` is registered only while a canvas is expanded; `⌥ + Tab` needs press / release semantics, so it goes through a session-level `CGEvent` tap that is re-enabled automatically if the system disables it
 - **Switcher panel** — A non-activating `NSPanel` (`.nonactivatingPanel`, `popUpMenu` level, joins all spaces) that never steals focus; hovering and clicking do not change system focus either
-- **Pile state** — Collapsed layouts are tracked per display UUID; only an untouched collapsed pile expands, and the state is cleared when the space or display changes
+- **Canvas state** — Each expanded desktop is tracked by window signature and display UUID; switching desktops clears the active state and restores the matching canvas when you return. Collapsing reads the active window's live AX frame
+- **Focus tracking** — Per-app `AXObserver` listens for focused-window changes inside canvas apps, while `NSWorkspace.didActivateApplicationNotification` catches app switches such as Dock clicks and URL opens; both recenter the canvas on the focused canvas window
 - **Local window management** — Window information and preferences stay on the Mac. Sparkle uses HTTPS to check the update feed and download releases; it does not send system profiles
 
 ## Architecture
@@ -131,14 +134,16 @@ Sources/
 │  ├─ main.swift                       # NSApplication entry point
 │  └─ AppController.swift              # Lifecycle, menu bar, permissions, shortcut and window coordination
 ├─ Layout/
-│  ├─ LayoutCoordinator.swift          # Per-screen pile state; decides collapse or expand
-│  └─ WindowGeometry.swift             # Screen geometry, presets, pile layout math
+│  ├─ LayoutCoordinator.swift          # Preset centering and legacy layout state
+│  ├─ CanvasManager.swift              # Horizontal canvas state, desktop restore and switching
+│  ├─ WindowFocusObserver.swift        # Per-app AXObserver for focused-window changes
+│  └─ WindowGeometry.swift             # Screen geometry, presets, canvas slot math
 ├─ WindowSystem/
 │  ├─ AccessibilityWindowService.swift # Window discovery and AX window operations
 │  ├─ WindowIdentity.swift             # AX window identity, metadata, frame updates and results
 │  └─ WindowAnimation.swift            # Animation easing curves
 ├─ Input/
-│  ├─ HotKeyManager.swift              # Carbon global hot keys (presets, pile / expand)
+│  ├─ HotKeyManager.swift              # Carbon global hot keys (presets, canvas expand)
 │  └─ OptionTabMonitor.swift           # CGEvent tap (keyboard and outside left-click cancellation)
 └─ Features/
    ├─ FocusSwitcher/
@@ -149,16 +154,15 @@ Sources/
    │  ├─ PreferencesStore.swift        # Preference persistence and validation (UserDefaults + Codable)
    │  └─ LaunchAtLogin.swift           # SMAppService login item
    ├─ Onboarding/
-   │  ├─ PermissionOnboardingView.swift # Accessibility permission onboarding
-   │  ├─ FeatureTourView.swift         # First-run feature tour
-   │  └─ FeatureTourDemoView.swift     # Animated demo inside the feature tour
+   │  └─ PermissionOnboardingView.swift # Accessibility permission onboarding
    └─ Updates/
       └─ UpdateController.swift       # Sparkle lifecycle, menu actions and update preferences
 ```
 
 ## Known limitations
 
-- Minimized, fullscreen, and non-standard windows (dialogs, floating panels) are excluded from the pile and the switcher
+- Minimized, fullscreen, and non-standard windows (dialogs, floating panels) are excluded from the canvas and the switcher
+- Canvas expansion is horizontal only; windows may be parked on neighboring displays or clamped by apps that refuse off-screen positions
 - The switcher handles one screen at a time and never mixes windows across displays
 - No live window previews, per-app grouping, or switching across fullscreen spaces
 - Some apps may refuse AX resizing, closing, or minimizing; pile leaves them untouched

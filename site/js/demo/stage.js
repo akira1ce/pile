@@ -1,4 +1,4 @@
-import { INITIAL, STAGE, WINDOW_ORDER, WINDOW_TITLES } from "./layouts.js";
+import { STAGE, WINDOW_ORDER, WINDOW_TITLES } from "./layouts.js";
 
 const ICONS = {
   browse: `
@@ -66,15 +66,14 @@ export function applyFrame(el, frame) {
   el.style.top = `${frame.y}px`;
   el.style.width = `${frame.w}px`;
   el.style.height = `${frame.h}px`;
-  el.style.zIndex = String(frame.z);
 }
 
 export function setFocus(view, id) {
-  WINDOW_ORDER.forEach((wid) => {
+  WINDOW_ORDER.forEach((wid, index) => {
     const { el } = view.windows[wid];
     const focused = wid === id;
     el.classList.toggle("is-focused", focused);
-    el.style.zIndex = String(focused ? FOCUSED_Z : INITIAL[wid].z);
+    el.style.zIndex = String(focused ? FOCUSED_Z : 10 + index);
   });
 }
 
@@ -86,6 +85,10 @@ export function buildStage(stage) {
   WINDOW_ORDER.forEach((id) => {
     const el = document.createElement("div");
     el.className = `demo-window demo-window--${id}`;
+    el.dataset.windowId = id;
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", `聚焦 ${WINDOW_TITLES[id]} 窗口`);
     el.innerHTML = `
       <div class="demo-titlebar">
         <span class="demo-lights"><i class="demo-traffic"></i><i class="demo-traffic"></i><i class="demo-traffic"></i></span>
@@ -93,20 +96,20 @@ export function buildStage(stage) {
       </div>
       ${BODIES[id]}
     `;
-    applyFrame(el, INITIAL[id]);
     canvas.append(el);
     windows[id] = { id, el };
   });
 
   const switcher = document.createElement("div");
   switcher.className = "demo-switcher";
+  switcher.setAttribute("aria-hidden", "true");
   switcher.innerHTML = `
     <div class="demo-switcher-highlight"></div>
     ${WINDOW_ORDER.map((id) => `
-      <div class="demo-switcher-item">
+      <button type="button" class="demo-switcher-item" data-switcher-id="${id}" aria-label="切换到 ${WINDOW_TITLES[id]}">
         <span class="demo-switcher-icon">${ICONS[id]}</span>
         <span class="demo-switcher-caption">${WINDOW_TITLES[id]}</span>
-      </div>`).join("")}
+      </button>`).join("")}
   `;
   canvas.append(switcher);
 
@@ -114,7 +117,6 @@ export function buildStage(stage) {
   const switcherHeight = switcher.offsetHeight;
   switcher.style.left = `${(STAGE.width - switcherWidth) / 2}px`;
   switcher.style.top = `${(STAGE.height - switcherHeight) / 2}px`;
-  switcher.style.opacity = "0";
 
   const hud = document.createElement("div");
   hud.className = "demo-hud";
@@ -129,6 +131,7 @@ export function buildStage(stage) {
   const highlight = switcher.querySelector(".demo-switcher-highlight");
 
   return {
+    stage,
     canvas,
     windows,
     switcher,
@@ -138,15 +141,26 @@ export function buildStage(stage) {
     hudInner: hud.querySelector(".demo-hud-inner"),
     hudKeys: hud.querySelector(".demo-keys"),
     hudLabel: hud.querySelector(".demo-hud-label"),
-    caption: document.querySelector("[data-demo-caption]"),
   };
+}
+
+export function setSwitcherOpen(view, open) {
+  view.switcher.classList.toggle("is-open", open);
+  view.switcher.setAttribute("aria-hidden", String(!open));
+}
+
+export function placeSwitcherHighlight(view, index) {
+  const item = view.switcherItems[index];
+  if (!item) return;
+  view.highlight.style.width = `${item.offsetWidth}px`;
+  view.highlight.style.height = `${item.offsetHeight}px`;
+  view.highlight.style.transform = `translate(${item.offsetLeft}px, ${item.offsetTop}px)`;
 }
 
 export function fitStage(stage) {
   const update = () => {
     stage.style.setProperty("--stage-scale", String(stage.clientWidth / STAGE.width));
   };
-
   update();
   new ResizeObserver(update).observe(stage);
 }

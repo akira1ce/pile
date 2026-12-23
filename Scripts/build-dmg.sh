@@ -74,5 +74,5 @@ if [[ "$CONFIGURATION" == "release" ]]; then
     python3 "$SCRIPT_DIR/validate-appcast.py" "$UPDATES_DIR/appcast.xml" "$DMG_PATH" >/dev/null
     "$SPARKLE_BIN/sign_update" --account "$KEY_ACCOUNT" --verify "$UPDATES_DIR/appcast.xml"
     echo "Staged signed update feed: $UPDATES_DIR/appcast.xml"
-    echo "Upload $DMG_PATH to GitHub Release $RELEASE_TAG, then run ./Scripts/publish-updates.sh."
+    echo "Run ./Scripts/release.sh to create the GitHub Release, upload the DMG, and publish the update feed."
 fi

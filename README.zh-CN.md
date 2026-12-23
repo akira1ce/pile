@@ -4,7 +4,7 @@
 
 # pile
 
-**三个快捷键，把当前屏幕的窗口摆整齐 —— 居中、收起 / 展开、切换**
+**四个快捷键，把当前屏幕的窗口摆整齐 —— 居中、画布展开、画布切换、窗口切换**
 
 Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 
@@ -19,15 +19,16 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 ## 功能
 
 - 🎯 **居中预设** — 用同一个修饰键加数字键，把聚焦窗口居中到预设尺寸。默认三个、最多五个，宽高按屏幕百分比调节
-- 🗂 **收起 / 展开** — 一键把当前屏幕的窗口居中摞成一叠，再按一次按设定的方式摊开；整叠沿用聚焦窗口的尺寸，支持阶梯、纵向和横向排列，共用固定间距
-- ⇥ **窗口切换器** — 按住修饰键再按 Tab，屏幕中央弹出横向窗口条，直接选目标而不是顺序轮切；悬停显示关闭 / 最小化按钮，容器使用 Liquid Glass
-- 🖥 **菜单栏常驻** — 无 Dock 图标、无主窗口；菜单里可触发所有动作、查看当前状态、打开设置与功能介绍
+- 🗂 **横向画布展开** — `⌥ + ·` 把当前屏幕的窗口居中摞成一叠，再按一次按设定间距横向排成画布，并保留各自尺寸；当前窗口居中，其余窗口向两侧延伸，可以移出屏幕。再按一次按当前窗口尺寸收起
+- ↔️ **画布切换** — 展开状态下按 `⌥ + ⌘ + ← / →` 把上一个/下一个窗口滑到屏幕中央并聚焦，连按时平滑续动；点击窗口、Dock、URL 跳转或 `⌥ + Tab` 激活画布窗口时也会自动居中
+- ⇥ **窗口切换器** — 按住修饰键再按 Tab，屏幕中央弹出横向窗口条，直接选目标而不是顺序轮切；画布展开时列表包含被移到屏幕外的画布窗口，选中后自动居中；悬停显示关闭 / 最小化按钮，容器使用 Liquid Glass
+- 🖥 **菜单栏常驻** — 无 Dock 图标、无主窗口；菜单里可触发所有动作、查看当前状态、打开设置
 - ⌨️ **可配置快捷键** — 所有快捷键共用一个修饰键（⌥ / ⌃ / ⇧），默认 ⌥，修改后立即重新注册
 - 🚀 **登录时启动** — 基于 `SMAppService`，可在设置里开关；作为登录项启动时安静地待在菜单栏
 - ⬆️ **应用内更新** — 基于 Sparkle 检查 GitHub 新版本，查看说明后确认下载、安装并重启；可在「关于 pile」关闭自动检查
-- 🖥 **多显示器** — 窗口操作始终针对「当前屏幕」；没有聚焦窗口时，切换器使用鼠标所在屏幕
-- ✨ **平滑动画** — 窗口先移动、再缩放，可在设置中关闭
-- 🧭 **首次引导** — 首次启动引导授权辅助功能并播放内置演示，之后可从菜单再次打开
+- 🖥 **多显示器与多桌面** — 窗口操作始终针对当前屏幕与当前桌面；画布状态按桌面保存，切回已展开的桌面会恢复画布切换，其它桌面互不影响
+- ✨ **平滑动画** — 窗口位置与尺寸统一通过三步 `setFrame` 平滑过渡，可在设置中关闭
+- 🧭 **首次引导** — 首次启动引导授权辅助功能；官网提供可交互的快捷键演示
 
 ### 快捷键
 
@@ -36,7 +37,8 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 | 快捷键 | 作用 |
 | --- | --- |
 | `⌥ + 1–5` | 把聚焦窗口居中到对应预设尺寸 |
-| `⌥ + ·` | 收起 / 展开当前屏幕的窗口 |
+| `⌥ + ·` | 把当前桌面的窗口收起 / 展开为横向画布 |
+| `⌥ + ⌘ + ← / →` | 画布展开时把上一个 / 下一个窗口移到中央并聚焦 |
 | `⌥ + Tab` | 打开窗口切换器，选择要切换到的窗口 |
 
 窗口切换器打开后：
@@ -51,7 +53,7 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 | 点击图标 | 切换到该窗口 |
 | 左键点击切换器外部 | 取消切换；点击仍正常作用于下方窗口 |
 
-> 居中、收起 / 展开需要有一个聚焦的标准窗口，且设置窗口已关闭；`⌥ + Tab` 没有这个限制，桌面无聚焦窗口时也能使用。
+> 居中、画布操作需要有一个聚焦的标准窗口，且设置窗口已关闭；`⌥⌘←/→` 只在画布展开时注册；`⌥ + Tab` 没有这个限制，桌面无聚焦窗口时也能使用。
 
 ## 构建与运行
 
@@ -92,9 +94,9 @@ Sparkle 框架及其辅助程序会一起嵌入，并使用同一张证书签名
 
 1. 递增 `Resources/Info.plist` 中的版本号与 build number，编写 `docs/releases/<版本>.md`。
 2. 运行 `./Scripts/build-dmg.sh release`，得到 DMG 和暂存的已签名更新源 `build/updates/appcast.xml`，更新说明会嵌入其中。
-3. 提交并推送本次代码，再在 GitHub 创建对应提交的 Release，tag 使用版本号（例如 `1.2.0`），上传 `build/pile-<版本>.dmg`。
-4. 运行 `./Scripts/publish-updates.sh`。它会验证本地签名、下载已上传的安装包确认内容一致，然后复制更新源到 `site/appcast.xml`。
-5. 提交更新源并推送到 `main`，现有 Pages 工作流会发布到 `https://akira1ce.github.io/pile/appcast.xml`。
+3. 提交并推送本次代码。
+4. 运行 `./Scripts/release.sh`。它会用版本号作为 tag 创建 GitHub Release、上传 `build/pile-<版本>.dmg`、等待附件可下载，再运行 `publish-updates.sh` 校验签名并同步 `site/appcast.xml`。
+5. 脚本会自动提交并推送更新源到 `main`，现有 Pages 工作流会发布到 `https://akira1ce.github.io/pile/appcast.xml`。如果手动上传了 Release，则改为运行 `./Scripts/publish-updates.sh` 并自行提交更新源。
 
 如果 tag 带 `v`，打包时指定：`PILE_RELEASE_TAG=v1.2.0 ./Scripts/build-dmg.sh release`。请先上传安装包，再同步更新源，避免用户提前收到无法下载的更新。已签名的更新源不要手动修改。首次设置会为初始空更新源签名，此时检查更新显示没有新版本。
 
@@ -109,16 +111,17 @@ Sparkle 框架及其辅助程序会一起嵌入，并使用同一张证书签名
 ### 首次运行
 
 1. 启动 pile，按引导在「系统设置 → 隐私与安全性 → 辅助功能」中勾选 pile
-2. 授权后自动进入功能介绍与设置窗口
-3. 关闭设置窗口后，居中与收起 / 展开快捷键即可使用
+2. 授权后自动打开设置窗口
+3. 关闭设置窗口后，居中、画布与切换快捷键即可使用
 
 ## 工作原理与权限
 
 - **辅助功能** — 通过 `AXUIElement` 读取窗口位置、尺寸、最小化状态，并执行移动、缩放、关闭、最小化、聚焦与置顶；未授权时快捷键不可用，菜单会提供引导
 - **窗口发现** — 用 `CGWindowListCopyWindowInfo` 获取屏幕上的窗口层级，再用 AX 窗口列表按标题、角色匹配，只保留当前屏幕的标准窗口，顺序即系统的前后层级
-- **全局快捷键** — 预设与 `·` 使用 Carbon `RegisterEventHotKey`；`⌥ + Tab` 需要按下 / 松开语义，改由会话级 `CGEvent` tap 处理，被系统禁用后会自动重新启用
+- **全局快捷键** — 预设与 `·` 使用 Carbon `RegisterEventHotKey`；`⌥ + ⌘ + ← / →` 只在画布展开时注册；`⌥ + Tab` 需要按下 / 松开语义，改由会话级 `CGEvent` tap 处理，被系统禁用后会自动重新启用
 - **切换器浮层** — 非激活的 `NSPanel`（`.nonactivatingPanel`、`popUpMenu` 层级、可加入所有空间），不会抢走当前应用的焦点，悬停与点击也不改变系统焦点
-- **堆叠状态** — 按显示器 UUID 记录收起布局，只有未被扰动的收起状态才会展开；切换桌面空间或显示器时清空
+- **画布状态** — 按窗口签名与显示器 UUID 记录当前桌面的画布；切换桌面时清空激活状态，切回时按重叠窗口恢复画布与快捷键；收起时读取当前激活窗口的实时 AX 尺寸
+- **焦点监听** — 在每个画布应用上挂 `AXObserver` 监听聚焦窗口变化，同时用 `NSWorkspace.didActivateApplicationNotification` 补足 Dock 点击、Cmd+Tab、URL 唤起等应用激活场景，触发后自动居中
 - **窗口管理留在本机** — 窗口信息与偏好保存在本机；Sparkle 通过 HTTPS 检查更新源和下载安装包，不上报系统信息
 
 ## 架构
@@ -131,14 +134,16 @@ Sources/
 │  ├─ main.swift                       # NSApplication 启动入口
 │  └─ AppController.swift              # 生命周期、菜单栏、权限、快捷键与窗口协调
 ├─ Layout/
-│  ├─ LayoutCoordinator.swift          # 按屏幕维护收起状态，决定收起还是展开
-│  └─ WindowGeometry.swift             # 屏幕几何、预设、堆叠排布计算
+│  ├─ LayoutCoordinator.swift          # 居中预设与旧布局状态
+│  ├─ CanvasManager.swift              # 横向画布状态、桌面恢复与方向切换
+│  ├─ WindowFocusObserver.swift        # 按应用监听 AX 聚焦窗口变化
+│  └─ WindowGeometry.swift             # 屏幕几何、预设与画布槽位计算
 ├─ WindowSystem/
 │  ├─ AccessibilityWindowService.swift # 窗口发现与 AX 窗口操作
 │  ├─ WindowIdentity.swift             # AX 窗口标识、元数据、位置更新与结果
 │  └─ WindowAnimation.swift            # 动画缓动曲线
 ├─ Input/
-│  ├─ HotKeyManager.swift              # Carbon 全局快捷键（预设、收起 / 展开）
+│  ├─ HotKeyManager.swift              # Carbon 全局快捷键（预设、画布展开）
 │  └─ OptionTabMonitor.swift           # CGEvent tap（键盘与外部左键点击取消）
 └─ Features/
    ├─ FocusSwitcher/
@@ -149,16 +154,15 @@ Sources/
    │  ├─ PreferencesStore.swift        # 偏好持久化与校验（UserDefaults + Codable）
    │  └─ LaunchAtLogin.swift           # SMAppService 登录项
    ├─ Onboarding/
-   │  ├─ PermissionOnboardingView.swift # 辅助功能权限引导
-   │  ├─ FeatureTourView.swift         # 首次功能介绍
-   │  └─ FeatureTourDemoView.swift     # 功能介绍中的动画演示
+   │  └─ PermissionOnboardingView.swift # 辅助功能权限引导
    └─ Updates/
       └─ UpdateController.swift       # Sparkle 生命周期、菜单操作与更新设置
 ```
 
 ## 已知边界
 
-- 最小化、全屏与非标准窗口（对话框、浮动面板等）不会出现在堆叠与切换器中
+- 最小化、全屏与非标准窗口（对话框、浮动面板等）不会出现在画布与切换器中
+- 画布只支持横向展开；被移到屏幕外的窗口可能受应用自身位置限制，或被系统放到相邻显示器
 - 切换器一次只处理一个屏幕，不会跨屏混合列表
 - 切换器不提供窗口实时预览、按应用分组或跨全屏空间切换
 - 个别应用的窗口可能拒绝 AX 调整或关闭 / 最小化操作，pile 会保持原状

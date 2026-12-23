@@ -9,20 +9,41 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let layouts = LayoutCoordinator()
     private let preferences = PreferencesStore()
     private let updates = UpdateController()
-    private lazy var focusSwitcher = FocusSwitcherController(accessibility: accessibility) { [weak self] message in
-        guard let self else { return }
-        self.statusMessage = message
-        self.rebuildMenu()
-    }
+    private lazy var canvas = CanvasManager(
+        accessibility: accessibility,
+        preferences: preferences,
+        onStatus: { [weak self] message in
+            guard let self else { return }
+            self.statusMessage = message
+            self.rebuildMenu()
+        },
+        onActiveChanged: { [weak self] active in
+            self?.updateCanvasHotKeys(active: active)
+        }
+    )
+    private lazy var focusSwitcher: FocusSwitcherController = {
+        let controller = FocusSwitcherController(accessibility: accessibility) { [weak self] message in
+            guard let self else { return }
+            self.statusMessage = message
+            self.rebuildMenu()
+        }
+        controller.onChoose = { [weak self] window, needsFocus in
+            guard let self else { return }
+            if needsFocus {
+                self.accessibility.focus(window) { _ in }
+            }
+            _ = self.canvas.recenterIfInCanvas(window)
+        }
+        return controller
+    }()
     private var focusMonitor: OptionTabMonitor?
     private var statusItem: NSStatusItem?
     private var permissionWindow: NSWindow?
     private var preferencesWindow: NSWindow?
-    private var featureTourWindow: NSWindow?
-    private static let featureTourSeenKey = "pile.onboarding.featureTourSeen"
     private var isSettingsClosePromptPresented = false
     private var captureTargetProcessID: pid_t?
     private var observers: [NSObjectProtocol] = []
+    private var workspaceObservers: [NSObjectProtocol] = []
     private var isReady = false
     private var suppressWindowPresentation = false
     private var statusMessage = "正在检查辅助功能权限"
@@ -68,6 +89,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         hotKeys.unregisterAll()
         focusMonitor?.stop()
         observers.forEach(NotificationCenter.default.removeObserver)
+        workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -75,9 +97,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if window === preferencesWindow {
             preferencesWindow = nil
             captureTargetProcessID = nil
-        }
-        if window === featureTourWindow {
-            featureTourWindow = nil
         }
     }
 
@@ -166,7 +185,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
             menu.addItem(.separator())
             let pile = NSMenuItem(
-                title: "\(preferences.preferences.expandMode.title) / 收起",
+                title: "画布 / 收起",
                 action: #selector(togglePile),
                 keyEquivalent: "·"
             )
@@ -195,10 +214,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(settings)
 
         menu.addItem(updates.makeMenuItem())
-
-        let tour = NSMenuItem(title: "功能介绍", action: #selector(openFeatureTour), keyEquivalent: "")
-        tour.target = self
-        menu.addItem(tour)
 
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q")
@@ -233,21 +248,33 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         })
         observers.append(center.addObserver(
-            forName: NSWorkspace.activeSpaceDidChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.layouts.clearState()
-            }
-        })
-        observers.append(center.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.layouts.clearState()
+                self?.canvas.clear()
+            }
+        })
+        workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.layouts.clearState()
+                self?.canvas.handleSpaceChange()
+            }
+        })
+        workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            Task { @MainActor [weak self] in
+                self?.canvas.handleAppActivation(processID: app.processIdentifier)
             }
         })
     }
@@ -275,10 +302,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         registerConfiguredHotKeys()
         closePermissionGuide()
         guard !suppressWindowPresentation else { return }
-        if !UserDefaults.standard.bool(forKey: Self.featureTourSeenKey) {
-            UserDefaults.standard.set(true, forKey: Self.featureTourSeenKey)
-            showFeatureTour(openSettingsWhenDone: true)
-        } else if preferencesWindow == nil {
+        if preferencesWindow == nil {
             openPreferencesWindow()
         }
     }
@@ -298,6 +322,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
             )
         )
+        if succeeded && canvas.hasActiveState {
+            updateCanvasHotKeys(active: true)
+        }
         isReady = succeeded
         let monitorInstalled = succeeded && installFocusSwitcherMonitor()
         if succeeded {
@@ -314,6 +341,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return "快捷键已启用（\(modifier)）"
     }
 
+    private func updateCanvasHotKeys(active: Bool) {
+        if active {
+            _ = hotKeys.registerCanvasNavigation(
+                previous: { [weak self] in self?.canvasStep(reverse: true) },
+                next: { [weak self] in self?.canvasStep(reverse: false) }
+            )
+        } else {
+            hotKeys.unregisterCanvasNavigation()
+        }
+    }
+
     private func leaveReadyState() {
         guard isReady else { return }
         hotKeys.unregisterLayoutHotKeys()
@@ -321,6 +359,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         focusMonitor?.stop()
         focusMonitor = nil
         layouts.clearState()
+        canvas.clear()
         isReady = false
     }
 
@@ -452,43 +491,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func showFeatureTour(openSettingsWhenDone: Bool) {
-        if let featureTourWindow {
-            NSApplication.shared.activate(ignoringOtherApps: true)
-            featureTourWindow.makeKeyAndOrderFront(nil)
-            return
-        }
-        let view = FeatureTourView(
-            modifierSymbol: preferences.preferences.modifier.symbol,
-            presetCount: preferences.preferences.presets.count,
-            finishTitle: openSettingsWhenDone ? "前往设置" : "开始使用"
-        ) { [weak self] in
-            guard let self else { return }
-            self.featureTourWindow?.close()
-            if openSettingsWhenDone, self.preferencesWindow == nil {
-                self.openPreferencesWindow()
-            }
-        }
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 860, height: 560),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "认识 pile"
-        window.isReleasedWhenClosed = false
-        window.delegate = self
-        window.contentView = NSHostingView(rootView: view)
-        window.center()
-        featureTourWindow = window
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    @objc private func openFeatureTour() {
-        showFeatureTour(openSettingsWhenDone: false)
-    }
-
     @objc private func requestAccessibilityAccess() {
         if accessibility.isTrusted(prompt: true) {
             enterReadyState()
@@ -535,6 +537,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let preset = preferences.layoutPreset(number: presetNumber) else { return }
         withAdjustableWindow { [weak self] focused, _, geometry in
             guard let self else { return }
+            let frame = WindowGeometry.targetFrame(for: preset, in: geometry)
+            self.canvas.updateWindowFrame(frame, for: focused.id)
             // Only the focused window is touched, so this skips the screen-wide
             // enumeration the pile action needs.
             self.apply(
@@ -550,6 +554,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func pile() {
+        guard !promptToCloseSettingsWindow() else { return }
+        guard accessibility.isTrusted() else {
+            leaveReadyState()
+            statusMessage = "需要辅助功能权限"
+            rebuildMenu()
+            showPermissionGuide()
+            return
+        }
+        if canvas.hasActiveState {
+            canvas.collapseActive()
+            return
+        }
         withAdjustableWindow { [weak self] focused, screen, _ in
             guard let self else { return }
             let screenUUID = focused.screenUUID
@@ -567,21 +583,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     windows = windows.filter {
                         $0.isStandard && !$0.isFullScreen && !$0.isMinimized && $0.screenUUID == screenUUID
                     }
-                    guard let command = self.layouts.pileCommand(
-                        focusedWindow: focused.layoutWindow,
-                        screen: geometry,
-                        windows: windows.map(\.layoutWindow),
-                        expandMode: self.preferences.preferences.expandMode,
-                        spacing: self.preferences.preferences.stacked.gap
-                    ) else {
-                        self.statusMessage = "当前没有可调整的窗口"
-                        self.rebuildMenu()
-                        return
-                    }
-                    self.apply(command, windows: windows, focused: focused)
+                    self.canvas.enter(focused: focused, windows: windows, geometry: geometry)
                 }
             }
         }
+    }
+
+    private func canvasStep(reverse: Bool) {
+        guard !promptToCloseSettingsWindow() else { return }
+        canvas.step(reverse: reverse)
     }
 
     /// Opens the switcher on the first step and only moves its highlight after
@@ -591,6 +601,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func focusSwitchStep(reverse: Bool) {
         if focusSwitcher.isActive {
             focusSwitcher.advance(reverse: reverse)
+            return
+        }
+        if let snapshot = canvas.switcherSnapshot() {
+            focusSwitcher.begin(
+                anchor: snapshot.activeWindow,
+                screen: snapshot.screen,
+                animationsEnabled: preferences.preferences.animationsEnabled,
+                initialStep: reverse ? -1 : 1,
+                overrideWindows: snapshot.orderedWindows
+            )
             return
         }
         guard accessibility.isTrusted() else {

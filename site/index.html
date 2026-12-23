@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>pile — 把窗口摆整齐的 macOS 菜单栏工具</title>
-  <meta name="description" content="pile 是一个 macOS 菜单栏工具：⌥1–5 居中窗口、⌥· 收起 / 展开、⌥Tab 按窗口切换。">
+  <meta name="description" content="pile 是一个 macOS 菜单栏工具：⌥1–5 居中窗口、⌥· 横向画布展开、⌥⌘←/→ 切换画布窗口、⌥Tab 按窗口切换。">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfbfc">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0b">
   <meta property="og:title" content="pile — 把窗口摆整齐">
-  <meta property="og:description" content="居中、收起、切换。三个快捷键，管好当前屏幕的所有窗口。">
+  <meta property="og:description" content="居中、画布、切换。四个快捷键，管好当前屏幕的所有窗口。">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/appicon-256.png">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -47,7 +47,7 @@
           </svg>
           <span class="hidden sm:inline">GitHub</span>
         </a>
-        <a href="https://github.com/akira1ce/pile/releases/download/1.3.0/pile-1.3.0.dmg" data-download class="ml-1 inline-flex h-8 items-center rounded-full bg-ink px-4 text-paper transition-opacity hover:opacity-85">下载</a>
+        <a href="https://github.com/akira1ce/pile/releases/download/1.4.0/pile-1.4.0.dmg" data-download class="ml-1 inline-flex h-8 items-center rounded-full bg-ink px-4 text-paper transition-opacity hover:opacity-85">下载</a>
       </nav>
     </div>
   </header>
@@ -63,10 +63,10 @@
           把窗口摆整齐
         </h1>
         <p data-hero-item class="mx-auto mt-5 max-w-xl text-balance text-[17px] leading-7 text-muted sm:text-lg">
-          居中、收起、切换。三个快捷键，管好当前屏幕的所有窗口。
+          居中、画布、切换。四个快捷键，管好当前屏幕的所有窗口。
         </p>
         <div data-hero-item class="mt-9 flex flex-wrap items-center justify-center gap-3">
-          <a href="https://github.com/akira1ce/pile/releases/download/1.3.0/pile-1.3.0.dmg" data-download class="btn-primary">
+          <a href="https://github.com/akira1ce/pile/releases/download/1.4.0/pile-1.4.0.dmg" data-download class="btn-primary">
             下载 for macOS
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5h10"/>
@@ -84,22 +84,50 @@
 
       <div class="mx-auto mt-14 max-w-5xl sm:mt-20">
         <div data-stage-frame class="stage-frame">
-          <div data-demo-stage class="demo-stage" aria-hidden="true">
+          <div data-demo-stage class="demo-stage" tabindex="0" role="group" aria-label="pile 交互演示">
             <div data-demo-canvas class="demo-canvas"></div>
           </div>
         </div>
+        <div class="demo-controls" data-demo-controls role="group" aria-label="交互演示控制">
+          <button type="button" class="demo-control" data-demo-action="toggle" aria-pressed="true">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">·</kbd></span>
+            <span data-demo-toggle-label>收起画布</span>
+          </button>
+          <span class="demo-controls-divider" aria-hidden="true"></span>
+          <button type="button" class="demo-control" data-demo-action="prev" aria-label="上一个窗口">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥⌘</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">←</kbd></span>
+          </button>
+          <button type="button" class="demo-control" data-demo-action="next" aria-label="下一个窗口">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥⌘</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">→</kbd></span>
+          </button>
+          <span class="demo-controls-divider" aria-hidden="true"></span>
+          <button type="button" class="demo-control" data-demo-action="preset" data-preset="1" aria-label="居中到预设 1" title="居中到预设 1">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">1</kbd></span>
+          </button>
+          <button type="button" class="demo-control" data-demo-action="preset" data-preset="2" aria-label="居中到预设 2" title="居中到预设 2">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">2</kbd></span>
+          </button>
+          <button type="button" class="demo-control" data-demo-action="preset" data-preset="3" aria-label="居中到预设 3" title="居中到预设 3">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">3</kbd></span>
+          </button>
+          <span class="demo-controls-divider" aria-hidden="true"></span>
+          <button type="button" class="demo-control" data-demo-action="switcher" aria-expanded="false">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">Tab</kbd></span>
+            <span>切换器</span>
+          </button>
+        </div>
         <p data-demo-caption class="mx-auto mt-4 max-w-xl text-center text-[13px] leading-6 text-muted">
-          按住 ⌥，用三个快捷键管理当前屏幕的窗口
+          点击任意窗口，或把鼠标移到演示区直接按快捷键；所有操作都保留各窗口的尺寸。
         </p>
         <p class="sr-only">
-          演示动画：按住 Option 后，用数字键把当前窗口居中；用中点键收起或展开当前屏幕的窗口；用 Tab 键打开窗口切换器并选择目标窗口。
+          交互演示：可以点击窗口、下方按钮，或把鼠标移到演示区按 Option 加数字键居中到预设、Option 加点号收起或展开横向画布、Option 加左右方向键切换画布窗口、Option 加 Tab 打开窗口切换器。
         </p>
       </div>
     </section>
 
     <section class="px-5 pb-20 sm:px-8 sm:pb-28">
       <div class="mx-auto max-w-5xl">
-        <div data-reveal-group class="grid gap-3 sm:grid-cols-3">
+        <div data-reveal-group class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
             <div class="flex items-center gap-1.5 text-[12px]">
               <kbd class="keycap">⌥</kbd>
@@ -115,8 +143,18 @@
               <span class="text-muted">+</span>
               <kbd class="keycap">·</kbd>
             </div>
-            <h2 class="mt-5 text-[17px] font-semibold">收起 / 展开</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted">把当前屏幕的窗口摞成一叠，再按一次按设定间距展开。</p>
+            <h2 class="mt-5 text-[17px] font-semibold">画布展开 / 收起</h2>
+            <p class="mt-1.5 text-sm leading-6 text-muted">把当前屏幕的窗口摞成一叠，再按一次横向排成画布，当前窗口居中，其余窗口向两侧延伸。</p>
+          </article>
+          <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
+            <div class="flex items-center gap-1.5 text-[12px]">
+              <kbd class="keycap">⌥⌘</kbd>
+              <span class="text-muted">+</span>
+              <kbd class="keycap">←</kbd>
+              <kbd class="keycap">→</kbd>
+            </div>
+            <h2 class="mt-5 text-[17px] font-semibold">画布切换</h2>
+            <p class="mt-1.5 text-sm leading-6 text-muted">展开状态下把上一个 / 下一个窗口移到屏幕中央并聚焦。</p>
           </article>
           <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
             <div class="flex items-center gap-1.5 text-[12px]">
@@ -188,8 +226,8 @@
 
         <article data-reveal-item class="feature-card">
           <div>
-            <h3>多显示器</h3>
-            <p>始终处理当前屏幕。没有聚焦窗口时，切换器使用鼠标所在的屏幕。</p>
+            <h3>多显示器与多桌面</h3>
+            <p>始终处理当前屏幕与桌面；画布状态按桌面保存，切回来继续使用。</p>
           </div>
           <div class="flex items-end gap-2" aria-hidden="true">
             <span class="mini-screen"></span>
@@ -212,7 +250,7 @@
         <article data-reveal-item class="feature-card">
           <div>
             <h3>平滑动画</h3>
-            <p>窗口先移动、再缩放，以 60 fps 步进完成。不喜欢动画可以一键关闭。</p>
+            <p>窗口位置与尺寸统一通过三步 setFrame 平滑过渡，不喜欢动画可以一键关闭。</p>
           </div>
           <div class="mini-motion" aria-hidden="true">
             <svg viewBox="0 0 180 52" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
@@ -257,11 +295,11 @@
           <li data-reveal-item class="step-card">
             <span class="step-index">03</span>
             <h3 class="mt-4 text-[15px] font-semibold">按下快捷键</h3>
-            <p class="mt-1 text-sm leading-6 text-muted">关闭设置窗口，用 ⌥1–5 居中、⌥· 收起展开、⌥Tab 切换。</p>
+            <p class="mt-1 text-sm leading-6 text-muted">关闭设置窗口，用 ⌥1–5 居中、⌥· 画布展开、⌥⌘←/→ 切换、⌥Tab 切换窗口。</p>
           </li>
         </ol>
         <p data-reveal-item class="mt-4 rounded-2xl border border-line bg-surface/45 px-5 py-4 text-[13px] leading-6 text-muted">
-          居中与收起 / 展开需要有一个聚焦的标准窗口；⌥Tab 没有这个限制，桌面无聚焦窗口时也能使用。
+          居中与画布操作需要有一个聚焦的标准窗口；⌥Tab 没有这个限制，桌面无聚焦窗口时也能使用。
         </p>
       </div>
     </section>
@@ -276,7 +314,7 @@
       <div class="flex items-center gap-5">
         <a href="https://github.com/akira1ce/pile" target="_blank" rel="noopener" class="transition-colors hover:text-ink">GitHub</a>
         <a href="#top" class="transition-colors hover:text-ink">返回顶部</a>
-        <span>v1.3.0 · macOS 26+</span>
+        <span>v1.4.0 · macOS 26+</span>
       </div>
     </div>
   </footer>
