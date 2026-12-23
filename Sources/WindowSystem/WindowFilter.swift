@@ -43,6 +43,13 @@ final class WindowFilter {
         return allows(state)
     }
 
+    static func isAutoCenterCandidate(_ state: WindowState, ownPID: pid_t) -> Bool {
+        state.pid != ownPID
+            && state.isVisible
+            && !state.isFullscreen
+            && state.subrole == UIElement.Role.Subrole.standardWindow.rawValue
+    }
+
     func allows(_ state: WindowState) -> Bool {
         guard state.pid != ProcessInfo.processInfo.processIdentifier else { return false }
         if let visible, visible != state.isVisible { return false }

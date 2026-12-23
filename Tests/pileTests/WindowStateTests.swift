@@ -47,12 +47,32 @@ final class WindowStateTests: XCTestCase {
         )
     }
 
+    func testCanvasLayoutUsesRequestedActiveWindowInsteadOfFirstMember() {
+        XCTAssertEqual(
+            WindowGeometry.canvasActiveIndex(windowIDs: [224, 264, 2702], activeID: 264),
+            1
+        )
+        XCTAssertEqual(
+            WindowGeometry.canvasActiveIndex(windowIDs: [224, 264, 2702], activeID: 2702),
+            2
+        )
+    }
+
+    func testAutoCenterCandidateExcludesFullscreenMinimizedAndNonstandardWindows() {
+        XCTAssertTrue(WindowFilter.isAutoCenterCandidate(makeState(), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(isFullscreen: true), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(isMinimized: true), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(subrole: "AXDialog"), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(pid: 999), ownPID: 999))
+    }
+
     private func makeState(
         frame: CGRect = CGRect(x: 100, y: 100, width: 800, height: 600),
         pid: pid_t = 7,
         subrole: String = "AXStandardWindow",
         isMinimized: Bool = false,
         isAppHidden: Bool = false,
+        isFullscreen: Bool = false,
         isOnCurrentSpace: Bool = true,
         isFocused: Bool = false
     ) -> WindowState {
@@ -68,7 +88,7 @@ final class WindowStateTests: XCTestCase {
             screenName: "Display",
             isMinimized: isMinimized,
             isAppHidden: isAppHidden,
-            isFullscreen: false,
+            isFullscreen: isFullscreen,
             hasTitlebar: true,
             isOnCurrentSpace: isOnCurrentSpace,
             isFocused: isFocused,

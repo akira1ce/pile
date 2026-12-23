@@ -180,4 +180,8 @@ enum WindowGeometry {
         }
     }
 
+    static func canvasActiveIndex(windowIDs: [Int], activeID: Int) -> Int {
+        windowIDs.firstIndex(of: activeID) ?? 0
+    }
+
 }

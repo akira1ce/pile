@@ -41,6 +41,7 @@ final class CanvasManager {
         subscription = WindowStore.shared.subscribe { [weak self] change in
             self?.handle(change)
         }
+        windowDiagnostic("canvas.init subscription=\(subscription != nil)")
     }
 
     var hasActiveState: Bool { !currentKeys.isEmpty }
@@ -78,6 +79,7 @@ final class CanvasManager {
         applyLayout(key, animated: preferences.preferences.animationsEnabled)
         reportActiveState()
         logger.info("enter space=\(key.spaceID, privacy: .public) screen=\(key.screenUUID, privacy: .public) windows=\(ordered.count, privacy: .public)")
+        windowDiagnostic("canvas.enter key=\(key.spaceID):\(key.screenUUID) windows=\(ordered.map(\.id)) active=\(focused.id) activeState=\(hasActiveState) currentSpaces=\(WindowScreens.currentSpaceIDs().map { String(describing: $0) } ?? "nil")")
         onStatus("窗口已排成画布")
     }
 
@@ -113,15 +115,26 @@ final class CanvasManager {
     }
 
     func step(reverse: Bool) {
-        guard let key = preferredKey(), var state = states[key] else { return }
+        guard let key = preferredKey(), var state = states[key] else {
+            windowDiagnostic("canvas.step.noCanvas reverse=\(reverse) states=\(states.count) currentSpaces=\(WindowScreens.currentSpaceIDs().map { String(describing: $0) } ?? "nil")")
+            return
+        }
         let ordered = state.windowIDs.filter { WindowStore.shared.trackedWindow(withID: $0)?.isMinimized == false }
-        guard ordered.count > 1 else { return }
+        guard ordered.count > 1 else {
+            windowDiagnostic("canvas.step.tooFew key=\(key.spaceID):\(key.screenUUID) tracked=\(ordered) state=\(state.windowIDs)")
+            return
+        }
         let current = ordered.firstIndex(of: state.activeWindowID) ?? 0
         let next = min(max(current + (reverse ? -1 : 1), 0), ordered.count - 1)
-        guard next != current else { return }
+        guard next != current else {
+            windowDiagnostic("canvas.step.atEdge current=\(current) next=\(next) ordered=\(ordered)")
+            return
+        }
+        let previousID = state.activeWindowID
         state.activeWindowID = ordered[next]
         states[key] = state
-        WindowStore.shared.trackedWindow(withID: ordered[next])?.focus()
+        let focused = WindowStore.shared.trackedWindow(withID: ordered[next])?.focus() ?? false
+        windowDiagnostic("canvas.step key=\(key.spaceID):\(key.screenUUID) from=\(previousID) to=\(ordered[next]) focusResult=\(focused)")
         applyLayout(key, animated: preferences.preferences.animationsEnabled)
         onStatus("画布 \(next + 1)/\(ordered.count)")
     }
@@ -139,28 +152,66 @@ final class CanvasManager {
         )
     }
 
+    func handleActivation(of window: Window) {
+        guard WindowFilter.isAutoCenterCandidate(window.state, ownPID: ProcessInfo.processInfo.processIdentifier) else { return }
+        if !recenterIfInCanvas(window) {
+            centerIfNeeded(window)
+        }
+    }
+
     func recenterIfInCanvas(_ window: Window) -> Bool {
-        let currentSpaces = WindowScreens.currentSpaceIDs()
-        for key in states.keys where currentSpaces?.contains(key.spaceID) != false {
+        windowDiagnostic("canvas.recenter.enter window=\(window.id) active=\(window.isFocused) states=\(states.keys.map { "\($0.spaceID):\($0.screenUUID)" })")
+        for key in states.keys {
             guard var state = states[key],
-                  let index = state.windowIDs.firstIndex(of: window.id) else { continue }
+                  let index = state.windowIDs.firstIndex(of: window.id) else {
+                windowDiagnostic("canvas.recenter.notMember key=\(key.spaceID):\(key.screenUUID) window=\(window.id) members=\(states[key]?.windowIDs ?? [])")
+                continue
+            }
             if state.activeWindowID != window.id {
+                let previousActive = state.activeWindowID
                 state.activeWindowID = window.id
                 states[key] = state
+                windowDiagnostic("canvas.recenter.apply key=\(key.spaceID):\(key.screenUUID) oldActive=\(previousActive) newActive=\(window.id) index=\(index)")
                 applyLayout(key, animated: preferences.preferences.animationsEnabled)
                 onStatus("画布 \(index + 1)/\(state.windowIDs.count)")
+            } else {
+                windowDiagnostic("canvas.recenter.sameActive key=\(key.spaceID):\(key.screenUUID) window=\(window.id) index=\(index)")
             }
             return true
         }
+        windowDiagnostic("canvas.recenter.noMatch window=\(window.id)")
         return false
     }
 
+    private func centerIfNeeded(_ window: Window) {
+        let current = window.frame
+        let targetScreen = window.screenUUID.flatMap(screen(for:))
+            ?? WindowScreens.screen(containing: current.cgRect)
+        guard let targetScreen, let geometry = ScreenGeometry(screen: targetScreen) else {
+            windowDiagnostic("canvas.center.noScreen window=\(window.id) screen=\(window.screenUUID ?? "nil")")
+            return
+        }
+        let target = WindowGeometry.centeredFrame(sizeOf: current, in: geometry)
+        guard !current.isApproximatelyEqual(to: target, tolerance: 2) else {
+            windowDiagnostic("canvas.center.alreadyCentered window=\(window.id) frame=\(current)")
+            return
+        }
+        let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
+        let moved = window.moveAndResize(target, duration: duration)
+        windowDiagnostic("canvas.center window=\(window.id) from=\(current) to=\(target) moved=\(moved)")
+    }
+
     private func handle(_ change: WindowStore.Change) {
+        if change.events.contains(.windowFocused) || change.events.contains(.windowUnfocused)
+            || change.events.contains(.windowInCurrentSpace) || change.events.contains(.windowNotInCurrentSpace)
+            || change.events.contains(.windowMinimized) || change.events.contains(.windowDestroyed) {
+            windowDiagnostic("canvas.change window=\(change.windowID) events=\(change.events.map(\.rawValue)) last=\(change.events.last?.rawValue ?? "nil") states=\(states.count)")
+        }
         switch change.events.last {
         case .windowDestroyed, .windowMinimized:
             removeWindow(change.windowID)
         case .windowFocused:
-            _ = recenterIfInCanvas(change.window)
+            handleActivation(of: change.window)
         default:
             break
         }
@@ -168,6 +219,9 @@ final class CanvasManager {
             $0 == .windowInCurrentSpace || $0 == .windowNotInCurrentSpace
         }) {
             reportActiveState()
+            if change.new?.hasFocus == true {
+                handleActivation(of: change.window)
+            }
         }
     }
 
@@ -194,22 +248,28 @@ final class CanvasManager {
     }
 
     private func applyLayout(_ key: Key, animated: Bool) {
-        guard let state = states[key], let geometry = geometry(for: key.screenUUID) else { return }
+        guard let state = states[key], let geometry = geometry(for: key.screenUUID) else {
+            windowDiagnostic("canvas.layout.missing key=\(key.spaceID):\(key.screenUUID) hasState=\(states[key] != nil) hasGeometry=\(geometry(for: key.screenUUID) != nil)")
+            return
+        }
         let windows = state.windowIDs.compactMap(WindowStore.shared.trackedWindow(withID:))
             .filter { !$0.isMinimized }
         guard !windows.isEmpty else {
+            windowDiagnostic("canvas.layout.empty key=\(key.spaceID):\(key.screenUUID) members=\(state.windowIDs)")
             states.removeValue(forKey: key)
             reportActiveState()
             return
         }
-        let activeID = state.windowIDs.first(where: { id in windows.contains { $0.id == id } }) ?? windows[0].id
-        guard let activeIndex = windows.firstIndex(where: { $0.id == activeID }) else { return }
+        let activeIndex = WindowGeometry.canvasActiveIndex(windowIDs: windows.map(\.id), activeID: state.activeWindowID)
+        let activeID = windows[activeIndex].id
         let widths = windows.map { state.sizes[$0.id]?.width ?? $0.frame.width }
         let heights = windows.map { state.sizes[$0.id]?.height ?? $0.frame.height }
         let slots = WindowGeometry.canvasSlots(widths: widths, spacing: preferences.preferences.stacked.gap)
         let visible = geometry.usableFrame
         let offset = visible.x + visible.width / 2 - slots[activeIndex] - widths[activeIndex] / 2
         let duration = animated ? WindowAnimator.shared.defaultDuration : 0
+        var written = 0
+        var targets: [String] = []
         for (index, window) in windows.enumerated() {
             let frame = WindowFrame(
                 x: offset + slots[index],
@@ -217,8 +277,10 @@ final class CanvasManager {
                 width: widths[index],
                 height: heights[index]
             )
-            window.moveAndResize(frame, duration: duration)
+            targets.append("\(window.id)@\(Int(frame.x)),\(Int(frame.y)),\(Int(frame.width)),\(Int(frame.height))")
+            if window.moveAndResize(frame, duration: duration) { written += 1 }
         }
+        windowDiagnostic("canvas.layout.applied key=\(key.spaceID):\(key.screenUUID) active=\(activeID) index=\(activeIndex) written=\(written)/\(windows.count) targets=\(targets.joined(separator: ";"))")
     }
 
     private var currentKeys: [Key] {
@@ -240,6 +302,7 @@ final class CanvasManager {
 
     private func reportActiveState() {
         let active = hasActiveState
+        windowDiagnostic("canvas.active keyCount=\(states.count) currentKeyCount=\(currentKeys.count) active=\(active) reported=\(reportedActive)")
         guard active != reportedActive else { return }
         reportedActive = active
         onActiveChanged(active)
