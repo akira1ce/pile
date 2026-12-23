@@ -586,6 +586,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let preset = preferences.layoutPreset(number: presetNumber) else { return }
         withAdjustableWindow { [weak self] focused, _, geometry in
             guard let self else { return }
+            let frame = WindowGeometry.targetFrame(for: preset, in: geometry)
+            self.canvas.updateWindowFrame(frame, for: focused.id)
             // Only the focused window is touched, so this skips the screen-wide
             // enumeration the pile action needs.
             self.apply(

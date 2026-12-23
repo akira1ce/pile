@@ -62,7 +62,7 @@ final class CanvasManager {
         if wasActive { onActiveChanged(false) }
 
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 80_000_000)
+            try? await Task.sleep(nanoseconds: 200_000_000)
             guard let self, generation == self.spaceChangeGeneration else { return }
             var matched: [(String, String)] = []
             for screen in NSScreen.screens {
@@ -115,19 +115,34 @@ final class CanvasManager {
               let screen = NSScreen.screens.first(where: { ScreenGeometry(screen: $0)?.uuid == screenUUID }),
               let geometry = ScreenGeometry(screen: screen) else { return }
         removeActiveState(screenUUID: screenUUID, signature: signature)
-        let base = WindowGeometry.centeredFrame(sizeOf: active.frame, in: geometry)
-        let updates = stored.reversed().map {
-            WindowFrameUpdate(window: $0, frame: base)
-        }
         logger.info("collapse screen=\(screenUUID, privacy: .public) windows=\(stored.count, privacy: .public)")
-        accessibility.setFrames(
-            updates,
-            animated: preferences.preferences.animationsEnabled
-        ) { [weak self] result in
+        // Use the live frame so a preset applied while expanded determines the collapsed size.
+        accessibility.currentFrame(of: active) { [weak self] liveFrame in
             Task { @MainActor [weak self] in
-                guard let self, result != .cancelled else { return }
-                self.onStatus(result == .completed ? "窗口已居中收起" : "部分窗口未能调整")
-                self.accessibility.raise(active) { _ in }
+                guard let self else { return }
+                let base = WindowGeometry.centeredFrame(sizeOf: liveFrame ?? active.frame, in: geometry)
+                let updates = stored.reversed().map {
+                    WindowFrameUpdate(window: $0, frame: base)
+                }
+                self.accessibility.setFrames(
+                    updates,
+                    animated: self.preferences.preferences.animationsEnabled
+                ) { [weak self] result in
+                    Task { @MainActor [weak self] in
+                        guard let self, result != .cancelled else { return }
+                        self.onStatus(result == .completed ? "窗口已居中收起" : "部分窗口未能调整")
+                        self.accessibility.raise(active) { _ in }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Updates the cached size of a canvas window after an external resize (e.g. a preset).
+    func updateWindowFrame(_ frame: WindowFrame, for windowID: String) {
+        for (signature, windows) in windowsBySignature where windows.contains(where: { $0.id == windowID }) {
+            windowsBySignature[signature] = windows.map { window in
+                window.id == windowID ? window.withFrame(frame) : window
             }
         }
     }
@@ -278,7 +293,11 @@ final class CanvasManager {
         var best: (signature: String, overlap: Int)?
         for (signature, state) in states {
             let overlap = Set(state.orderedWindowIDs).intersection(visibleIDs).count
-            if overlap > 0 && overlap > (best?.overlap ?? 0) {
+            // A single shared window (e.g. a window pinned to all desktops) is not
+            // enough evidence to treat this desktop as the stored canvas.
+            let required = min(2, state.orderedWindowIDs.count)
+            guard overlap >= required else { continue }
+            if overlap > (best?.overlap ?? 0) {
                 best = (signature, overlap)
             }
         }

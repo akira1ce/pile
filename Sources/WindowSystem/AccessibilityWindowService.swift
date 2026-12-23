@@ -451,6 +451,12 @@ final class AccessibilityWindowService: @unchecked Sendable {
         }
     }
 
+    func currentFrame(of window: WindowIdentity, completion: @escaping @Sendable (WindowFrame?) -> Void) {
+        queue.async {
+            completion(self.frame(of: window.accessibilityElement))
+        }
+    }
+
     private func runCanvasTick(token: UUID) {
         guard let animation = canvasAnimation, animation.token == token else { return }
         let now = CACurrentMediaTime()
@@ -553,6 +559,7 @@ final class AccessibilityWindowService: @unchecked Sendable {
 
     private func withEnhancedUIDisabled(processID: pid_t, update: () -> Bool) -> Bool {
         let application = AXUIElementCreateApplication(processID)
+        AXUIElementSetMessagingTimeout(application, messagingTimeout)
         let enhancedUIAttribute = "AXEnhancedUserInterface" as CFString
         var enhancedUI: CFTypeRef?
         let wasEnhanced = AXUIElementCopyAttributeValue(application, enhancedUIAttribute, &enhancedUI) == .success
