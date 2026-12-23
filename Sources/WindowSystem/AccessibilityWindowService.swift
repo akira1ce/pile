@@ -348,12 +348,10 @@ final class AccessibilityWindowService: @unchecked Sendable {
                 height: start.height + (target.height - start.height) * progress
             )
             let update = phase.updates[index]
-            let isShrinking = target.width < start.width || target.height < start.height
-            succeeded = setAnimatedFrame(
+            succeeded = setFrame(
                 frame,
                 on: update.window.accessibilityElement,
-                processID: update.window.processID,
-                repeatSizeAfterMoving: isShrinking
+                processID: update.window.processID
             ) && succeeded
         }
 
@@ -537,22 +535,6 @@ final class AccessibilityWindowService: @unchecked Sendable {
             var succeeded = setSize(frame, on: element)
             succeeded = setPosition(frame, on: element) && succeeded
             succeeded = setSize(frame, on: element) && succeeded
-            return succeeded
-        }
-    }
-
-    private func setAnimatedFrame(
-        _ frame: WindowFrame,
-        on element: AXUIElement,
-        processID: pid_t,
-        repeatSizeAfterMoving: Bool
-    ) -> Bool {
-        withEnhancedUIDisabled(processID: processID) {
-            var succeeded = setSize(frame, on: element)
-            succeeded = setPosition(frame, on: element) && succeeded
-            if repeatSizeAfterMoving {
-                succeeded = setSize(frame, on: element) && succeeded
-            }
             return succeeded
         }
     }
