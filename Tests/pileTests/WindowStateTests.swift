@@ -56,6 +56,10 @@ final class WindowStateTests: XCTestCase {
             WindowGeometry.canvasActiveIndex(windowIDs: [224, 264, 2702], activeID: 2702),
             2
         )
+        XCTAssertEqual(
+            WindowGeometry.canvasActiveIndex(windowIDs: [224, 264, 2702], activeID: 999),
+            0
+        )
     }
 
     func testAutoCenterCandidateExcludesFullscreenMinimizedAndNonstandardWindows() {

@@ -87,24 +87,26 @@ final class CanvasManager {
         guard let key = preferredKey(), let state = states[key],
               let geometry = geometry(for: key.screenUUID) else { return }
         let windows = state.windowIDs.compactMap(WindowStore.shared.trackedWindow(withID:))
-        guard let activeID = state.windowIDs.first(where: { id in
-            windows.contains { $0.id == id && !$0.isMinimized }
-        }), let active = windows.first(where: { $0.id == activeID }) else {
+            .filter { !$0.isMinimized }
+        guard !windows.isEmpty else {
             states.removeValue(forKey: key)
             reportActiveState()
             return
         }
+        let activeIndex = WindowGeometry.canvasActiveIndex(windowIDs: windows.map(\.id), activeID: state.activeWindowID)
+        let active = windows[activeIndex]
 
         states.removeValue(forKey: key)
         reportActiveState()
         let base = WindowGeometry.centeredFrame(sizeOf: active.frame, in: geometry)
         let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
         var succeeded = true
-        for window in windows.reversed() where !window.isMinimized {
+        for window in windows.reversed() {
             succeeded = window.moveAndResize(base, duration: duration) && succeeded
         }
-        active.raise()
+        let focused = active.focus()
         logger.info("collapse space=\(key.spaceID, privacy: .public) windows=\(windows.count, privacy: .public)")
+        windowDiagnostic("canvas.collapse key=\(key.spaceID):\(key.screenUUID) active=\(active.id) activeIndex=\(activeIndex) focused=\(focused) moved=\(succeeded)")
         onStatus(succeeded ? "窗口已居中收起" : "部分窗口未能调整")
     }
 
