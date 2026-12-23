@@ -4,7 +4,7 @@
 
 # pile
 
-**Four shortcuts to tidy up the windows on your current screen — center, canvas, switch**
+**Four shortcuts to tidy up the windows on your current desktop — center, canvas, switch**
 
 Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 
@@ -19,14 +19,14 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 ## Features
 
 - 🎯 **Presets** — Center the focused window at a preset size with the modifier plus a number key. Three presets by default, up to five; width and height are set as screen percentages
-- 🗂 **Horizontal canvas** — `⌥ + ·` gathers every window on the current screen into a centered stack, then spreads them into a horizontal canvas strip with a shared gap while keeping each window's size. The active window stays centered and neighbors can extend off-screen. Press again to collapse around the current active window
+- 🗂 **Horizontal canvas** — `⌥ + ·` gathers every visible standard window on the current desktop into a centered stack, then spreads them into a horizontal canvas strip with a shared gap while keeping each window's size. The active window stays centered and neighbors can extend off-screen. Press again to collapse around the current active window
 - ↔️ **Canvas switching** — While expanded, `⌥ + ⌘ + ← / →` slides the previous or next window to the center and focuses it; rapid presses retarget smoothly. Clicking a window, using the Dock, opening a URL, or pressing `⌥ + Tab` also recenters the expanded canvas on the activated window
 - ⇥ **Window switcher** — Hold the modifier and press Tab for a horizontal strip in the center of the screen, so you pick a window directly instead of cycling. Hover reveals close / minimize buttons; when a canvas is expanded the strip also lists off-screen canvas windows and recenters your pick; the panel uses Liquid Glass
 - 🖥 **Menu bar app** — No Dock icon, no main window. Trigger every action, check status, and open Settings from the menu
 - ⌨️ **Configurable shortcuts** — All shortcuts share one modifier (⌥ / ⌃ / ⇧, default ⌥) and re-register immediately when changed
 - 🚀 **Launch at login** — Powered by `SMAppService`. When launched at login it stays quietly in the menu bar
 - ⬆️ **In-app updates** — Sparkle checks GitHub releases; review the release notes and confirm download, installation and restart. Automatic checks can be disabled in About
-- 🖥 **Multiple displays & desktops** — Actions target the current screen and desktop; canvas state is stored per desktop so switching back restores canvas switching, and unrelated desktops stay untouched
+- 🖥 **Multiple displays & desktops** — Window lists follow the Spaces currently displayed; canvas state is stored by real Space ID so switching back restores canvas switching and unrelated desktops stay untouched
 - ✨ **Smooth animation** — Windows ease into new positions and sizes with the same three-step `setFrame` sequence. Can be disabled in Settings
 - 🧭 **First-run guide** — Walks through the accessibility permission on first launch; the official website has interactive demos of every shortcut
 
@@ -117,11 +117,11 @@ If an updated app reports no access, quit pile, remove its old entry under Syste
 ## How it works & permissions
 
 - **Accessibility** — Reads window position, size, and minimized state through `AXUIElement`, and moves, resizes, closes, minimizes, focuses, and raises windows. Without access the shortcuts are unavailable and the menu offers a guide
-- **Window discovery** — Uses `CGWindowListCopyWindowInfo` for on-screen ordering, then matches AX windows by title and role. Only standard windows on the current screen are kept, in front-to-back order
+- **Window discovery** — A persistent `WindowStore` combines CGWindowList, per-app AX workers and SkyLight Space membership. Filters read that single store; off-screen windows on the current Space remain visible
 - **Global shortcuts** — Presets and `·` use Carbon `RegisterEventHotKey`; `⌥ + ⌘ + ← / →` is registered only while a canvas is expanded; `⌥ + Tab` needs press / release semantics, so it goes through a session-level `CGEvent` tap that is re-enabled automatically if the system disables it
 - **Switcher panel** — A non-activating `NSPanel` (`.nonactivatingPanel`, `popUpMenu` level, joins all spaces) that never steals focus; hovering and clicking do not change system focus either
-- **Canvas state** — Each expanded desktop is tracked by window signature and display UUID; switching desktops clears the active state and restores the matching canvas when you return. Collapsing reads the active window's live AX frame
-- **Focus tracking** — Per-app `AXObserver` listens for focused-window changes inside canvas apps, while `NSWorkspace.didActivateApplicationNotification` catches app switches such as Dock clicks and URL opens; both recenter the canvas on the focused canvas window
+- **Canvas state** — Each expanded desktop is stored by its real Space ID and display UUID. Collapsing reads the active window's live AX frame; switching back to a Space restores its canvas without guessing from window signatures
+- **Focus tracking** — Per-app `AXObserver` workers update the shared store for window focus, application activation, hiding and quitting. Expanded canvases recenter from those same events
 - **Local window management** — Window information and preferences stay on the Mac. Sparkle uses HTTPS to check the update feed and download releases; it does not send system profiles
 
 ## Architecture
@@ -134,14 +134,14 @@ Sources/
 │  ├─ main.swift                       # NSApplication entry point
 │  └─ AppController.swift              # Lifecycle, menu bar, permissions, shortcut and window coordination
 ├─ Layout/
-│  ├─ LayoutCoordinator.swift          # Preset centering and legacy layout state
-│  ├─ CanvasManager.swift              # Horizontal canvas state, desktop restore and switching
-│  ├─ WindowFocusObserver.swift        # Per-app AXObserver for focused-window changes
+│  ├─ CanvasManager.swift              # Space-keyed horizontal canvas state and switching
 │  └─ WindowGeometry.swift             # Screen geometry, presets, canvas slot math
 ├─ WindowSystem/
-│  ├─ AccessibilityWindowService.swift # Window discovery and AX window operations
-│  ├─ WindowIdentity.swift             # AX window identity, metadata, frame updates and results
-│  └─ WindowAnimation.swift            # Animation easing curves
+│  ├─ Window.swift                     # Stable-ID window model and operations
+│  ├─ WindowFilter.swift               # Visible/current-Space filter and sorting
+│  ├─ WindowStore/                     # Single AX-backed window store and workers
+│  ├─ HSSkyLight.swift                 # Runtime-loaded Space queries
+│  └─ WindowAnimator.swift             # Shared AX frame animation
 ├─ Input/
 │  ├─ HotKeyManager.swift              # Carbon global hot keys (presets, canvas expand)
 │  └─ OptionTabMonitor.swift           # CGEvent tap (keyboard and outside left-click cancellation)
@@ -163,6 +163,6 @@ Sources/
 
 - Minimized, fullscreen, and non-standard windows (dialogs, floating panels) are excluded from the canvas and the switcher
 - Canvas expansion is horizontal only; windows may be parked on neighboring displays or clamped by apps that refuse off-screen positions
-- The switcher handles one screen at a time and never mixes windows across displays
+- The switcher and canvas operate on the current desktop across displays; with separate Spaces this is the union of each display's current Space
 - No live window previews, per-app grouping, or switching across fullscreen spaces
 - Some apps may refuse AX resizing, closing, or minimizing; pile leaves them untouched

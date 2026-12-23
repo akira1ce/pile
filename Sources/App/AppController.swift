@@ -4,13 +4,10 @@ import SwiftUI
 
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    private let accessibility = AccessibilityWindowService()
     private let hotKeys = HotKeyManager()
-    private let layouts = LayoutCoordinator()
     private let preferences = PreferencesStore()
     private let updates = UpdateController()
     private lazy var canvas = CanvasManager(
-        accessibility: accessibility,
         preferences: preferences,
         onStatus: { [weak self] message in
             guard let self else { return }
@@ -22,7 +19,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     )
     private lazy var focusSwitcher: FocusSwitcherController = {
-        let controller = FocusSwitcherController(accessibility: accessibility) { [weak self] message in
+        let controller = FocusSwitcherController { [weak self] message in
             guard let self else { return }
             self.statusMessage = message
             self.rebuildMenu()
@@ -30,7 +27,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         controller.onChoose = { [weak self] window, needsFocus in
             guard let self else { return }
             if needsFocus {
-                self.accessibility.focus(window) { _ in }
+                window.focus()
             }
             _ = self.canvas.recenterIfInCanvas(window)
         }
@@ -50,6 +47,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         updates.start()
+        WindowSystem.start()
         preferences.onChange = { [weak self] oldValue, newValue in
             guard let self else { return }
             let hotKeyConfigurationChanged = oldValue.modifier != newValue.modifier
@@ -77,7 +75,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         guard !hasVisibleWindows else { return true }
-        if accessibility.isTrusted() {
+        if WindowSystem.isTrusted() {
             openPreferencesWindow()
         } else {
             showPermissionGuide()
@@ -170,7 +168,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(.separator())
         }
 
-        if accessibility.isTrusted() {
+        if WindowSystem.isTrusted() {
             for preset in preferences.layoutPresets {
                 let item = NSMenuItem(
                     title: presetMenuTitle(for: preset.number),
@@ -253,7 +251,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.layouts.clearState()
                 self?.canvas.clear()
             }
         })
@@ -263,24 +260,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.layouts.clearState()
-                self?.canvas.handleSpaceChange()
-            }
-        })
-        workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
-            Task { @MainActor [weak self] in
-                self?.canvas.handleAppActivation(processID: app.processIdentifier)
+                self?.canvas.refreshSpaceState()
             }
         })
     }
 
     private func refreshPermissionState(showGuideIfNeeded: Bool) {
-        if accessibility.isTrusted() {
+        if WindowSystem.isTrusted() {
             enterReadyState()
         } else {
             leaveReadyState()
@@ -358,7 +344,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         focusSwitcher.cancel()
         focusMonitor?.stop()
         focusMonitor = nil
-        layouts.clearState()
         canvas.clear()
         isReady = false
     }
@@ -448,27 +433,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func captureWindowSize(_ apply: @escaping @MainActor (Double, Double) -> Void) {
-        guard accessibility.isTrusted() else { return }
-        accessibility.focusedWindow(preferredProcessID: captureTargetProcessID) { focused in
-            Task { @MainActor in
-                guard let focused,
-                      focused.isStandard,
-                      !focused.isFullScreen,
-                      !focused.isMinimized,
-                      let screen = NSScreen.screens.first(where: {
-                          ScreenGeometry(screen: $0)?.uuid == focused.screenUUID
-                      }),
-                      let geometry = ScreenGeometry(screen: screen),
-                      geometry.usableFrame.width > 0,
-                      geometry.usableFrame.height > 0 else { return }
-                let width = focused.frame.width / geometry.usableFrame.width * 100
-                let height = focused.frame.height / geometry.usableFrame.height * 100
-                apply(
-                    min(100, max(1, (width / 5).rounded() * 5)),
-                    min(100, max(1, (height / 5).rounded() * 5))
-                )
-            }
-        }
+        guard WindowSystem.isTrusted() else { return }
+        guard let focused = focusedWindow(preferredProcessID: captureTargetProcessID),
+              focused.isStandard,
+              !focused.isFullScreen,
+              !focused.isMinimized,
+              let screen = Self.screen(for: focused),
+              let geometry = ScreenGeometry(screen: screen),
+              geometry.usableFrame.width > 0,
+              geometry.usableFrame.height > 0 else { return }
+        let width = focused.frame.width / geometry.usableFrame.width * 100
+        let height = focused.frame.height / geometry.usableFrame.height * 100
+        apply(
+            min(100, max(1, (width / 5).rounded() * 5)),
+            min(100, max(1, (height / 5).rounded() * 5))
+        )
     }
 
     private func resizePreferencesWindow(to size: CGSize) {
@@ -492,7 +471,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func requestAccessibilityAccess() {
-        if accessibility.isTrusted(prompt: true) {
+        if WindowSystem.isTrusted(prompt: true) {
             enterReadyState()
         } else {
             statusMessage = "请在系统设置中允许窗口管理"
@@ -535,27 +514,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func center(presetNumber: Int) {
         guard let preset = preferences.layoutPreset(number: presetNumber) else { return }
-        withAdjustableWindow { [weak self] focused, _, geometry in
-            guard let self else { return }
+        withAdjustableWindow { focused, _, geometry in
             let frame = WindowGeometry.targetFrame(for: preset, in: geometry)
-            self.canvas.updateWindowFrame(frame, for: focused.id)
-            // Only the focused window is touched, so this skips the screen-wide
-            // enumeration the pile action needs.
-            self.apply(
-                self.layouts.centerCommand(
-                    focusedWindowID: focused.id,
-                    preset: preset,
-                    screen: geometry
-                ),
-                windows: [focused],
-                focused: focused
-            )
+            canvas.updateWindowFrame(frame, for: focused.id)
+            let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
+            let succeeded = focused.moveAndResize(frame, duration: duration)
+            statusMessage = succeeded ? "窗口已居中" : "窗口未能调整"
+            rebuildMenu()
         }
     }
 
     private func pile() {
         guard !promptToCloseSettingsWindow() else { return }
-        guard accessibility.isTrusted() else {
+        guard WindowSystem.isTrusted() else {
             leaveReadyState()
             statusMessage = "需要辅助功能权限"
             rebuildMenu()
@@ -566,26 +537,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             canvas.collapseActive()
             return
         }
-        withAdjustableWindow { [weak self] focused, screen, _ in
-            guard let self else { return }
-            let screenUUID = focused.screenUUID
-            self.accessibility.windows(on: screen, focusedWindowID: focused.id) { [weak self] visibleWindows in
-                Task { @MainActor [weak self] in
-                    guard let self,
-                          let current = NSScreen.screens.first(where: {
-                              ScreenGeometry(screen: $0)?.uuid == screenUUID
-                          }),
-                          let geometry = ScreenGeometry(screen: current) else { return }
-                    var windows = visibleWindows
-                    if !windows.contains(where: { $0.id == focused.id }) {
-                        windows.insert(focused, at: 0)
-                    }
-                    windows = windows.filter {
-                        $0.isStandard && !$0.isFullScreen && !$0.isMinimized && $0.screenUUID == screenUUID
-                    }
-                    self.canvas.enter(focused: focused, windows: windows, geometry: geometry)
-                }
+        withAdjustableWindow { focused, _, geometry in
+            var windows = WindowFilter(visible: true, currentSpace: true).windows()
+                .filter { !$0.isFullScreen }
+            if !windows.contains(where: { $0.id == focused.id }) {
+                windows.insert(focused, at: 0)
             }
+            canvas.enter(focused: focused, windows: windows, geometry: geometry)
         }
     }
 
@@ -613,45 +571,36 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             )
             return
         }
-        guard accessibility.isTrusted() else {
+        guard WindowSystem.isTrusted() else {
             leaveReadyState()
             statusMessage = "需要辅助功能权限"
             rebuildMenu()
             showPermissionGuide()
             return
         }
-        accessibility.focusedWindow { [weak self] focused in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                // Another press can land while the window list is still being built.
-                if self.focusSwitcher.isActive {
-                    self.focusSwitcher.advance(reverse: reverse)
-                    return
-                }
-                let anchor = focused.flatMap {
-                    Self.isSwitcherAnchor($0) ? $0 : nil
-                }
-                guard let screen = anchor.flatMap(Self.screen(for:))
-                    ?? Self.screenUnderMouse()
-                    ?? NSScreen.main else { return }
-                self.focusSwitcher.begin(
-                    anchor: anchor,
-                    screen: screen,
-                    animationsEnabled: self.preferences.preferences.animationsEnabled,
-                    initialStep: anchor == nil ? 0 : (reverse ? -1 : 1)
-                )
-            }
-        }
+        let focused = focusedWindow()
+        let anchor = focused.flatMap { Self.isSwitcherAnchor($0) ? $0 : nil }
+        guard let screen = anchor.flatMap(Self.screen(for:))
+            ?? Self.screenUnderMouse()
+            ?? NSScreen.main else { return }
+        focusSwitcher.begin(
+            anchor: anchor,
+            screen: screen,
+            animationsEnabled: preferences.preferences.animationsEnabled,
+            initialStep: anchor == nil ? 0 : (reverse ? -1 : 1)
+        )
     }
 
-    private static func isSwitcherAnchor(_ window: WindowIdentity) -> Bool {
+    private static func isSwitcherAnchor(_ window: Window) -> Bool {
         window.isStandard && !window.isFullScreen && !window.isMinimized
     }
 
-    private static func screen(for window: WindowIdentity) -> NSScreen? {
-        NSScreen.screens.first {
-            ScreenGeometry(screen: $0)?.uuid == window.screenUUID
+    private static func screen(for window: Window) -> NSScreen? {
+        if let uuid = window.screenUUID,
+           let screen = NSScreen.screens.first(where: { WindowScreens.uuid(of: $0) == uuid }) {
+            return screen
         }
+        return WindowScreens.screen(containing: window.frame.cgRect)
     }
 
     private static func screenUnderMouse() -> NSScreen? {
@@ -662,11 +611,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Runs `body` with the focused window and its screen once permission and
     /// window checks pass, reporting through the status item when they don't.
     private func withAdjustableWindow(
-        _ body: @escaping @MainActor (WindowIdentity, NSScreen, ScreenGeometry) -> Void
+        _ body: @MainActor (Window, NSScreen, ScreenGeometry) -> Void
     ) {
         guard !promptToCloseSettingsWindow() else { return }
 
-        guard accessibility.isTrusted() else {
+        guard WindowSystem.isTrusted() else {
             leaveReadyState()
             statusMessage = "需要辅助功能权限"
             rebuildMenu()
@@ -674,24 +623,27 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
-        accessibility.focusedWindow { [weak self] focused in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                guard let focused,
-                      focused.isStandard,
-                      !focused.isFullScreen,
-                      !focused.isMinimized,
-                      let screen = NSScreen.screens.first(where: {
-                        ScreenGeometry(screen: $0)?.uuid == focused.screenUUID
-                      }),
-                      let geometry = ScreenGeometry(screen: screen) else {
-                    self.statusMessage = "当前没有可调整的窗口"
-                    self.rebuildMenu()
-                    return
-                }
-                body(focused, screen, geometry)
-            }
+        guard let focused = focusedWindow(),
+              focused.isStandard,
+              !focused.isFullScreen,
+              !focused.isMinimized,
+              let screen = Self.screen(for: focused),
+              let geometry = ScreenGeometry(screen: screen) else {
+            statusMessage = "当前没有可调整的窗口"
+            rebuildMenu()
+            return
         }
+        body(focused, screen, geometry)
+    }
+
+    private func focusedWindow(preferredProcessID: pid_t? = nil) -> Window? {
+        WindowSystem.start()
+        if let preferredProcessID,
+           let app = NSRunningApplication(processIdentifier: preferredProcessID),
+           let id = WindowStore.focusedWindowID(of: app) {
+            return WindowStore.shared.window(forID: id)
+        }
+        return WindowStore.focusedWindow()
     }
 
     private func promptToCloseSettingsWindow() -> Bool {
@@ -724,54 +676,4 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
-    private func apply(_ command: LayoutCommand, windows: [WindowIdentity], focused: WindowIdentity) {
-        let windowsByID = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
-        switch command {
-        case let .center(focusedWindowID, frame):
-            guard let window = windowsByID[focusedWindowID] else { return }
-            accessibility.setFrames(
-                [WindowFrameUpdate(window: window, frame: frame)],
-                animated: preferences.preferences.animationsEnabled
-            ) { [weak self] result in
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    switch result {
-                    case .completed:
-                        self.statusMessage = "窗口已居中"
-                    case .failed:
-                        self.statusMessage = "窗口未能调整"
-                    case .cancelled:
-                        return
-                    }
-                    self.rebuildMenu()
-                }
-            }
-        case let .arrange(targets, resultingState):
-            let updates = targets.reversed().compactMap { target -> WindowFrameUpdate? in
-                guard let window = windowsByID[target.windowID] else { return nil }
-                return WindowFrameUpdate(window: window, frame: target.frame)
-            }
-            guard updates.count == targets.count else { return }
-            accessibility.setFrames(
-                updates,
-                animated: preferences.preferences.animationsEnabled
-            ) { [weak self] result in
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    switch result {
-                    case .completed:
-                        self.layouts.recordApplied(resultingState)
-                        let focusedWindow = windowsByID[focused.id] ?? focused
-                        self.accessibility.raise(focusedWindow) { _ in }
-                        self.statusMessage = resultingState.mode.completedMessage
-                    case .failed:
-                        self.statusMessage = "部分窗口未能调整"
-                    case .cancelled:
-                        return
-                    }
-                    self.rebuildMenu()
-                }
-            }
-        }
-    }
 }

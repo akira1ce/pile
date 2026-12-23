@@ -1,6 +1,14 @@
 {
-  "originHash" : "4a73f9ba8d0824fd7d403ca2511c4486e2219b28018bff55c3c9f37c99f66458",
+  "originHash" : "182f302421a008dc348d736e54f0eaeb6946ced94ca304027727c6f95bb28545",
   "pins" : [
+    {
+      "identity" : "axswift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Hammerspoon/AXSwift.git",
+      "state" : {
+        "revision" : "db392c6a39b6ac5946f763c2eecc89410808f04c"
+      }
+    },
     {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",

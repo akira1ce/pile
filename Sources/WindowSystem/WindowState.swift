@@ -1,0 +1,147 @@
+// Adapted from Hammerspoon 2 (2.0.0-rc.2), MIT License.
+// Copyright © 2026 Chris Jones and various authors. See docs/refactor/Hammerspoon2-LICENSE.txt.
+
+//
+//  WindowState.swift
+//  Hammerspoon 2
+//
+
+import Foundation
+import CoreGraphics
+
+nonisolated protocol HSEventName: RawRepresentable, CaseIterable, Sendable where RawValue == String {}
+
+/// Everything a window filter's rules can look at for one window, captured at one moment.
+///
+/// `WindowStore` keeps one of these up to date for every window it tracks, and the events
+/// filters emit are worked out by comparing a window's state before and after a change (see
+/// `HSWindowFilterEvent.changes(from:to:)`), so the same logic covers every kind of change.
+nonisolated struct WindowState: Equatable {
+    var id: Int
+    var pid: pid_t
+    var appName: String
+    var bundleID: String?
+    var title: String
+    /// The window's accessibility subrole, e.g. AXStandardWindow. macOS reports a minimized or
+    /// hidden window as an AXDialog, so this is the subrole it had when it was last seen, or if
+    /// it hasn't been seen, the one `HSWindow.likelySubrole(of:isMinimized:isAppHidden:)` guesses.
+    var subrole: String?
+    /// Top-left origin, like every other frame in Hammerspoon
+    var frame: CGRect
+    /// The UUID and name of the screen holding most of the window
+    var screenUUID: String?
+    var screenName: String?
+    var isMinimized: Bool
+    var isAppHidden: Bool
+    var isFullscreen: Bool
+    var hasTitlebar: Bool
+    /// Whether the window is on one of the Spaces currently shown
+    var isOnCurrentSpace: Bool
+    /// Whether it's the focused window of the active application. See `hasFocus`.
+    var isFocused: Bool
+    var isAppActive: Bool
+    /// Whether it's a new window that macOS hasn't put on any Space yet, so which Space it will be
+    /// on isn't known. Lasts a moment at most. See `WindowStore.awaitSpace(_:)`.
+    var isAwaitingSpace = false
+
+    /// Not minimized, and its application isn't hidden: the window is shown on some Space
+    var isVisible: Bool { !isMinimized && !isAppHidden }
+
+    /// Minimized and hidden windows belong to every Space, as in Hammerspoon 1
+    var isInCurrentSpace: Bool { !isVisible || isOnCurrentSpace }
+
+    /// Actually on screen: visible, and on a Space that's shown
+    var isOnScreen: Bool { isVisible && isOnCurrentSpace }
+
+    /// Focused, as far as filters are concerned: a hidden or minimized window can't really have
+    /// focus. Activating a hidden application focuses its window before unhiding it, so this
+    /// makes the window gain focus once it's visible, after windowVisible, rather than while it's
+    /// hidden, when a filter of visible windows wouldn't pass the event on. Likewise, a new window
+    /// is often focused before it's on a Space, so it gains focus once it's on one, when a filter
+    /// of the current Space's windows allows it.
+    var hasFocus: Bool { isFocused && isVisible && !isAwaitingSpace }
+}
+
+/// The events a window filter emits, both those about windows and the ones about the filter's
+/// own set of allowed windows
+nonisolated enum HSWindowFilterEvent: String, HSEventName {
+    case windowCreated // A window was created
+    case windowDestroyed // A window was destroyed. Only its `id` can still be read
+    case windowMoved // A window was moved or resized, including going fullscreen
+    case windowFullscreened // A window went fullscreen
+    case windowUnfullscreened // A window left fullscreen
+    case windowMinimized // A window was minimized
+    case windowUnminimized // A window was unminimized
+    case windowHidden // A window's application was hidden
+    case windowUnhidden // A window's application was unhidden
+    case windowVisible // A window became visible: neither minimized nor hidden
+    case windowNotVisible // A window stopped being visible: it was minimized or hidden
+    case windowOnScreen // A window came on screen: visible, and in a Space currently shown
+    case windowNotOnScreen // A window went off screen
+    case windowInCurrentSpace // A window is now in a Space currently shown
+    case windowNotInCurrentSpace // A window is no longer in a Space currently shown
+    case windowFocused // A window gained focus
+    case windowUnfocused // A window lost focus
+    case windowTitleChanged // A window's title changed
+    // About the filter's set of allowed windows
+    case windowAllowed // A window is now allowed, emitted before any other event about it
+    case windowRejected // A window is no longer allowed, or was destroyed, emitted after the events that caused it
+    case hasWindow // The filter allows a window, having allowed none
+    case hasNoWindows // The filter no longer allows any windows
+    case windowsChanged // The set of allowed windows changed
+
+    /// The events a window's change from `old` to `new` amounts to, in the order they're
+    /// emitted. `old` is nil for a new window, `new` is nil for one that has gone.
+    ///
+    /// Losses (unfocused, not on screen, not in the current Space, not visible) come first, then
+    /// the change itself (created, minimized, hidden, fullscreened, title changed, moved), then
+    /// gains (visible, in the current Space, on screen, focused), and destroyed comes last. So,
+    /// for example, minimizing the focused window emits windowUnfocused, windowNotOnScreen,
+    /// windowNotVisible, windowMinimized.
+    static func changes(from old: WindowState?, to new: WindowState?) -> [HSWindowFilterEvent] {
+        switch (old, new) {
+        case (nil, nil):
+            return []
+
+        case let (nil, new?):
+            var events: [HSWindowFilterEvent] = [.windowCreated]
+            if new.isMinimized { events.append(.windowMinimized) }
+            if new.isAppHidden { events.append(.windowHidden) }
+            if new.isFullscreen { events.append(.windowFullscreened) }
+            if new.isVisible { events.append(.windowVisible) }
+            if new.isInCurrentSpace { events.append(.windowInCurrentSpace) }
+            if new.isOnScreen { events.append(.windowOnScreen) }
+            if new.hasFocus { events.append(.windowFocused) }
+            return events
+
+        case let (old?, nil):
+            var events: [HSWindowFilterEvent] = []
+            if old.hasFocus { events.append(.windowUnfocused) }
+            if old.isOnScreen { events.append(.windowNotOnScreen) }
+            if old.isInCurrentSpace { events.append(.windowNotInCurrentSpace) }
+            if old.isVisible { events.append(.windowNotVisible) }
+            events.append(.windowDestroyed)
+            return events
+
+        case let (old?, new?):
+            var events: [HSWindowFilterEvent] = []
+            // Losses
+            if old.hasFocus && !new.hasFocus { events.append(.windowUnfocused) }
+            if old.isOnScreen && !new.isOnScreen { events.append(.windowNotOnScreen) }
+            if old.isInCurrentSpace && !new.isInCurrentSpace { events.append(.windowNotInCurrentSpace) }
+            if old.isVisible && !new.isVisible { events.append(.windowNotVisible) }
+            // The change itself
+            if old.isMinimized != new.isMinimized { events.append(new.isMinimized ? .windowMinimized : .windowUnminimized) }
+            if old.isAppHidden != new.isAppHidden { events.append(new.isAppHidden ? .windowHidden : .windowUnhidden) }
+            if old.isFullscreen != new.isFullscreen { events.append(new.isFullscreen ? .windowFullscreened : .windowUnfullscreened) }
+            if old.title != new.title { events.append(.windowTitleChanged) }
+            if old.frame != new.frame { events.append(.windowMoved) }
+            // Gains
+            if !old.isVisible && new.isVisible { events.append(.windowVisible) }
+            if !old.isInCurrentSpace && new.isInCurrentSpace { events.append(.windowInCurrentSpace) }
+            if !old.isOnScreen && new.isOnScreen { events.append(.windowOnScreen) }
+            if !old.hasFocus && new.hasFocus { events.append(.windowFocused) }
+            return events
+        }
+    }
+}
