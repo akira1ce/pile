@@ -253,6 +253,15 @@ enum WindowGeometry {
         }
     }
 
+    /// Left-to-right slot positions for a horizontal strip of windows.
+    static func canvasSlots(widths: [Double], spacing: Double) -> [Double] {
+        var x = 0.0
+        return widths.map { width in
+            defer { x += width + spacing }
+            return x
+        }
+    }
+
     static func isIntact(
         state: WindowLayoutState?,
         windows: [LayoutWindow],

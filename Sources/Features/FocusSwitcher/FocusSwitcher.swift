@@ -26,6 +26,7 @@ final class FocusSwitcherModel: ObservableObject {
 final class FocusSwitcherController {
     private let accessibility: AccessibilityWindowService
     private let onStatus: (String) -> Void
+    var onChoose: ((WindowIdentity, Bool) -> Void)?
 
     private var panel: FocusSwitcherPanel?
     private var model: FocusSwitcherModel?
@@ -52,7 +53,8 @@ final class FocusSwitcherController {
         anchor: WindowIdentity?,
         screen: NSScreen,
         animationsEnabled: Bool,
-        initialStep: Int = 0
+        initialStep: Int = 0,
+        overrideWindows: [WindowIdentity]? = nil
     ) {
         guard !isActive else { return }
         isPresenting = true
@@ -63,25 +65,34 @@ final class FocusSwitcherController {
         let token = presentationToken
         let displayID = Self.displayID(of: screen)
 
+        if let overrideWindows {
+            present(windows: overrideWindows, token: token, displayID: displayID)
+            return
+        }
+
         accessibility.windows(on: screen, focusedWindowID: anchor?.id) { [weak self] windows in
             Task { @MainActor [weak self] in
-                guard let self, self.presentationToken == token else { return }
-                self.isPresenting = false
-                guard !windows.isEmpty else {
-                    self.pendingSteps = 0
-                    self.onStatus("当前屏幕没有可切换的窗口")
-                    return
-                }
-                guard let target = displayID.flatMap(Self.screen(for:)) ?? NSScreen.main else {
-                    self.pendingSteps = 0
-                    return
-                }
-                let items = windows.map(Self.item(for:))
-                let selection = Self.wrap(self.pendingSteps, count: items.count)
-                self.pendingSteps = 0
-                self.present(items: items, selection: selection, on: target)
+                self?.present(windows: windows, token: token, displayID: displayID)
             }
         }
+    }
+
+    private func present(windows: [WindowIdentity], token: Int, displayID: CGDirectDisplayID?) {
+        guard presentationToken == token else { return }
+        isPresenting = false
+        guard !windows.isEmpty else {
+            pendingSteps = 0
+            onStatus("当前屏幕没有可切换的窗口")
+            return
+        }
+        guard let target = displayID.flatMap(Self.screen(for:)) ?? NSScreen.main else {
+            pendingSteps = 0
+            return
+        }
+        let items = windows.map(Self.item(for:))
+        let selection = Self.wrap(pendingSteps, count: items.count)
+        pendingSteps = 0
+        present(items: items, selection: selection, on: target)
     }
 
     func advance(reverse: Bool) {
@@ -131,7 +142,9 @@ final class FocusSwitcherController {
         let chosen = model.items[model.selection]
         let needsFocus = chosen.window.id != anchorWindowID
         dismiss()
-        if needsFocus {
+        if let onChoose {
+            onChoose(chosen.window, needsFocus)
+        } else if needsFocus {
             accessibility.focus(chosen.window) { _ in }
         }
     }

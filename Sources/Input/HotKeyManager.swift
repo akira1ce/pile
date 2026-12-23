@@ -29,6 +29,8 @@ struct HotKeyHandlers: Sendable {
 @MainActor
 final class HotKeyManager {
     private static let pileIdentifier: UInt32 = 0
+    private static let canvasPreviousIdentifier: UInt32 = 100
+    private static let canvasNextIdentifier: UInt32 = 101
 
     private let signature: OSType = 0x50494C45 // PILE
     private var eventHandler: EventHandlerRef?
@@ -60,6 +62,40 @@ final class HotKeyManager {
         return true
     }
 
+    @discardableResult
+    func registerCanvasNavigation(
+        previous: @escaping @MainActor @Sendable () -> Void,
+        next: @escaping @MainActor @Sendable () -> Void
+    ) -> Bool {
+        unregisterCanvasNavigation()
+        guard installEventHandler() else { return false }
+        guard registerFixed(
+            keyCode: UInt32(kVK_LeftArrow),
+            identifier: Self.canvasPreviousIdentifier,
+            flags: UInt32(optionKey | cmdKey),
+            handler: previous
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_RightArrow),
+            identifier: Self.canvasNextIdentifier,
+            flags: UInt32(optionKey | cmdKey),
+            handler: next
+        ) else {
+            unregisterCanvasNavigation()
+            return false
+        }
+        return true
+    }
+
+    func unregisterCanvasNavigation() {
+        for identifier in [Self.canvasPreviousIdentifier, Self.canvasNextIdentifier] {
+            if let reference = registrations.removeValue(forKey: identifier) {
+                UnregisterEventHotKey(reference)
+            }
+            callbacks.removeValue(forKey: identifier)
+        }
+    }
+
     func unregisterLayoutHotKeys() {
         for reference in registrations.values {
             UnregisterEventHotKey(reference)
@@ -86,16 +122,34 @@ final class HotKeyManager {
         modifier: HotKeyModifier,
         handler: @escaping @MainActor @Sendable () -> Void
     ) -> Bool {
-        guard register(keyCode: keyCode, identifier: identifier, modifier: modifier) else { return false }
+        registerFixed(
+            keyCode: keyCode,
+            identifier: identifier,
+            flags: modifierFlags(for: modifier),
+            handler: handler
+        )
+    }
+
+    private func registerFixed(
+        keyCode: UInt32,
+        identifier: UInt32,
+        flags: UInt32,
+        handler: @escaping @MainActor @Sendable () -> Void
+    ) -> Bool {
+        guard register(keyCode: keyCode, identifier: identifier, flags: flags) else { return false }
         callbacks[identifier] = handler
         return true
     }
 
     private func register(keyCode: UInt32, identifier: UInt32, modifier: HotKeyModifier) -> Bool {
+        register(keyCode: keyCode, identifier: identifier, flags: modifierFlags(for: modifier))
+    }
+
+    private func register(keyCode: UInt32, identifier: UInt32, flags: UInt32) -> Bool {
         var reference: EventHotKeyRef?
         let status = RegisterEventHotKey(
             keyCode,
-            modifierFlags(for: modifier),
+            flags,
             EventHotKeyID(signature: signature, id: identifier),
             GetApplicationEventTarget(),
             0,

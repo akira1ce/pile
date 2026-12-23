@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import OSLog
 import QuartzCore
 
 final class AccessibilityWindowService: @unchecked Sendable {
@@ -16,13 +17,26 @@ final class AccessibilityWindowService: @unchecked Sendable {
         let onFinish: @Sendable (Bool) -> Void
     }
 
+    private struct CanvasAnimation {
+        let token: UUID
+        let windows: [WindowIdentity]
+        let starts: [CGPoint]
+        let targets: [CGPoint]
+        let startTime: CFTimeInterval
+        let duration: TimeInterval
+        let tickCount: Int
+    }
+
     private let queue = DispatchQueue(label: "com.akira1ce.pile.accessibility", qos: .userInitiated)
+    private let canvasLogger = Logger(subsystem: "com.akira1ce.pile", category: "CanvasAnimation")
     private let messagingTimeout: Float = 0.35
     private let tickInterval: TimeInterval = 1.0 / 60.0
     private let frameDuration: TimeInterval = 0.30
+    private let canvasDuration: TimeInterval = 0.28
     private let settleDelay: TimeInterval = 0.05
     private var activeAnimationID: UUID?
     private var activeAnimationCompletion: (@Sendable (WindowFrameOperationResult) -> Void)?
+    private var canvasAnimation: CanvasAnimation?
 
     func isTrusted(prompt: Bool = false) -> Bool {
         let options: CFDictionary? = prompt
@@ -185,6 +199,21 @@ final class AccessibilityWindowService: @unchecked Sendable {
             }
             completion(result)
         }
+    }
+
+    @MainActor
+    func visibleWindowIDs(on screen: NSScreen) -> Set<String> {
+        let screens = NSScreen.screens.compactMap { ScreenGeometry(screen: $0) }
+        guard let geometry = ScreenGeometry(screen: screen) else { return [] }
+        let ids = visibleCGWindows()
+            .filter {
+                $0.layer == 0
+                    && $0.processID > 0
+                    && $0.processID != ProcessInfo.processInfo.processIdentifier
+                    && screenUUID(for: $0.frame, screens: screens) == geometry.uuid
+            }
+            .map(\.id)
+        return Set(ids)
     }
 
     func setFrame(
@@ -353,11 +382,131 @@ final class AccessibilityWindowService: @unchecked Sendable {
     }
 
     private func cancelActiveAnimation() {
+        canvasAnimation = nil
         guard activeAnimationID != nil else { return }
         let completion = activeAnimationCompletion
         activeAnimationID = nil
         activeAnimationCompletion = nil
         completion?(.cancelled)
+    }
+
+    /// Slides windows to new positions without resizing them. Calling again while
+    /// animating the same windows retargets from the current interpolated position,
+    /// so rapid steps keep moving smoothly instead of restarting.
+    func animateCanvas(windows: [WindowIdentity], frames: [WindowFrame]) {
+        guard !windows.isEmpty, windows.count == frames.count else { return }
+        queue.async {
+            let now = CACurrentMediaTime()
+            let targets = frames.map { CGPoint(x: $0.x, y: $0.y) }
+            var starts: [CGPoint]
+            if let current = self.canvasAnimation,
+               current.windows.map(\.id) == windows.map(\.id) {
+                let progress = WindowAnimationCurve.easeInOut.progress(
+                    at: (now - current.startTime) / current.duration
+                )
+                starts = (0..<windows.count).map { index in
+                    CGPoint(
+                        x: current.starts[index].x + (current.targets[index].x - current.starts[index].x) * progress,
+                        y: current.starts[index].y + (current.targets[index].y - current.starts[index].y) * progress
+                    )
+                }
+                self.canvasLogger.info(
+                    "retarget windows=\(windows.count, privacy: .public) progress=\(String(format: "%.3f", progress), privacy: .public) target0=\(String(format: "%.1f", targets[0].x), privacy: .public)"
+                )
+            } else {
+                self.cancelActiveAnimation()
+                starts = zip(windows, targets).map { window, target in
+                    let current = self.frame(of: window.accessibilityElement)
+                    return CGPoint(x: current?.x ?? target.x, y: current?.y ?? target.y)
+                }
+            }
+            let token = UUID()
+            let animation = CanvasAnimation(
+                token: token,
+                windows: windows,
+                starts: starts,
+                targets: targets,
+                startTime: now,
+                duration: self.canvasDuration,
+                tickCount: max(1, Int((self.canvasDuration / self.tickInterval).rounded(.up)))
+            )
+            self.canvasAnimation = animation
+            self.canvasLogger.info(
+                "begin token=\(token.uuidString, privacy: .public) windows=\(windows.count, privacy: .public) start0=\(String(format: "(%.1f,%.1f)", starts[0].x, starts[0].y), privacy: .public) target0=\(String(format: "(%.1f,%.1f)", targets[0].x, targets[0].y), privacy: .public)"
+            )
+            self.queue.asyncAfter(deadline: .now() + self.tickInterval) {
+                self.runCanvasTick(token: token)
+            }
+        }
+    }
+
+    /// Moves windows to positions immediately, cancelling any running animation.
+    func moveCanvas(windows: [WindowIdentity], frames: [WindowFrame]) {
+        guard windows.count == frames.count else { return }
+        queue.async {
+            self.cancelActiveAnimation()
+            for (window, frame) in zip(windows, frames) {
+                _ = self.setPosition(frame, on: window.accessibilityElement)
+            }
+        }
+    }
+
+    private func runCanvasTick(token: UUID) {
+        guard let animation = canvasAnimation, animation.token == token else { return }
+        let now = CACurrentMediaTime()
+        let elapsed = now - animation.startTime
+        let progress = WindowAnimationCurve.easeInOut.progress(at: elapsed / animation.duration)
+        var logParts: [String] = []
+        for index in animation.windows.indices {
+            let window = animation.windows[index]
+            let start = animation.starts[index]
+            let target = animation.targets[index]
+            var point = CGPoint(
+                x: start.x + (target.x - start.x) * progress,
+                y: start.y + (target.y - start.y) * progress
+            )
+            let writeStartedAt = CACurrentMediaTime()
+            if let axValue = AXValueCreate(.cgPoint, &point) {
+                AXUIElementSetAttributeValue(
+                    window.accessibilityElement,
+                    kAXPositionAttribute as CFString,
+                    axValue
+                )
+            }
+            let writeMS = (CACurrentMediaTime() - writeStartedAt) * 1000
+            let observed = self.frame(of: window.accessibilityElement)
+            logParts.append(
+                "w\(index + 1)=req(\(String(format: "%.1f,%.1f", point.x, point.y)))obs(\(String(format: "%.1f,%.1f", observed?.x ?? -9999, observed?.y ?? -9999)))ms(\(String(format: "%.1f", writeMS)))"
+            )
+        }
+        let tickTotalMS = (CACurrentMediaTime() - now) * 1000
+        canvasLogger.info(
+            "tick token=\(token.uuidString, privacy: .public) step=\(Int((elapsed / self.tickInterval).rounded(.down)) + 1, privacy: .public)/\(animation.tickCount, privacy: .public) elapsed_ms=\(String(format: "%.1f", elapsed * 1000), privacy: .public) tick_ms=\(String(format: "%.1f", tickTotalMS), privacy: .public) progress=\(String(format: "%.4f", progress), privacy: .public) \(logParts.joined(separator: " "), privacy: .public)"
+        )
+        guard elapsed < animation.duration else {
+            canvasLogger.info(
+                "finish token=\(token.uuidString, privacy: .public) elapsed_ms=\(String(format: "%.1f", elapsed * 1000), privacy: .public)"
+            )
+            canvasAnimation = nil
+            return
+        }
+        let nextTick = min(Int((elapsed / tickInterval).rounded(.down)) + 1, animation.tickCount)
+        let deadline = animation.startTime + Double(nextTick) * tickInterval
+        queue.asyncAfter(deadline: .now() + max(0, deadline - now)) { [weak self] in
+            self?.runCanvasTick(token: token)
+        }
+    }
+
+    private func writeCanvasPositions(windows: [WindowIdentity], points: [CGPoint]) {
+        for (window, point) in zip(windows, points) {
+            var point = point
+            guard let value = AXValueCreate(.cgPoint, &point) else { continue }
+            AXUIElementSetAttributeValue(
+                window.accessibilityElement,
+                kAXPositionAttribute as CFString,
+                value
+            )
+        }
     }
 
     private func verify(_ updates: [WindowFrameUpdate]) -> Bool {
@@ -492,7 +641,52 @@ final class AccessibilityWindowService: @unchecked Sendable {
             AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
             AXUIElementPerformAction(element, kAXRaiseAction as CFString)
             let frontmost = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+            // Re-assert after activation so apps that restore their own main window
+            // don't drop focus back to the previously active one.
+            AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue)
+            AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+            AXUIElementPerformAction(element, kAXRaiseAction as CFString)
             completion(frontmost == .success)
+        }
+    }
+
+    /// Finds which of the given windows is currently focused in an app, including
+    /// windows that have been moved off-screen.
+    @MainActor
+    func focusedWindow(
+        processID: pid_t,
+        among candidates: [WindowIdentity],
+        completion: @escaping @Sendable (WindowIdentity?) -> Void
+    ) {
+        queue.async {
+            let app = AXUIElementCreateApplication(processID)
+            AXUIElementSetMessagingTimeout(app, self.messagingTimeout)
+            let focused = self.axElement(self.attribute(app, kAXFocusedWindowAttribute))
+                ?? self.axElement(self.attribute(app, kAXMainWindowAttribute))
+            guard let focused else {
+                completion(nil)
+                return
+            }
+            if let match = candidates.first(where: { CFEqual($0.accessibilityElement, focused) }) {
+                completion(match)
+                return
+            }
+            let title = self.attribute(focused, kAXTitleAttribute) as? String ?? ""
+            if !title.isEmpty {
+                let titled = candidates.filter { $0.title == title }
+                if titled.count == 1 {
+                    completion(titled[0])
+                    return
+                }
+            }
+            guard let frame = self.frame(of: focused),
+                  let closest = candidates.min(by: {
+                      self.frameDistance($0.frame, frame.cgRect) < self.frameDistance($1.frame, frame.cgRect)
+                  }) else {
+                completion(nil)
+                return
+            }
+            completion(closest)
         }
     }
 

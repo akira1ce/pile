@@ -210,7 +210,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 shortcutRow(title: "居中窗口", keys: "\(store.preferences.modifier.symbol) + 1–\(store.preferences.presets.count)")
                 groupDivider
-                shortcutRow(title: "\(store.preferences.expandMode.title) / 收起", keys: "\(store.preferences.modifier.symbol) + ·")
+                shortcutRow(title: "画布 / 收起", keys: "\(store.preferences.modifier.symbol) + ·")
                 groupDivider
                 shortcutRow(title: "切换窗口", keys: "\(store.preferences.modifier.symbol) + Tab")
             }
@@ -528,67 +528,41 @@ struct SettingsView: View {
 
     private var expandPage: some View {
         page {
-            VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("排列方式")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(store.preferences.expandMode.title)
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    Picker("排列方式", selection: Binding(
-                        get: { store.preferences.expandMode },
-                        set: { store.setExpandMode($0) }
-                    )) {
-                        ForEach(LayoutMode.expandModes) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("窗口间距")
+                        .font(.system(size: 13, weight: .medium))
+                    Spacer()
+                    Text("\(Int(store.preferences.stacked.gap)) pt")
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
-                .padding(14)
-
-                groupDivider
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("窗口间距")
-                            .font(.system(size: 13, weight: .medium))
-                        Spacer()
-                        Text("\(Int(store.preferences.stacked.gap)) pt")
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { store.preferences.stacked.gap },
-                            set: { store.setStackedGap($0) }
-                        ),
-                        in: 2...20,
-                        step: 2
-                    )
-                    HStack {
-                        Text("2 pt")
-                        Spacer()
-                        Text("20 pt")
-                    }
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                Slider(
+                    value: Binding(
+                        get: { store.preferences.stacked.gap },
+                        set: { store.setStackedGap($0) }
+                    ),
+                    in: 2...20,
+                    step: 2
+                )
+                HStack {
+                    Text("2 pt")
+                    Spacer()
+                    Text("20 pt")
                 }
-                .padding(14)
+                .font(.system(size: 10))
+                .foregroundStyle(.tertiary)
             }
+            .padding(14)
             .settingsGroup()
 
             expandStage
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(store.preferences.expandMode.title + "排列")
+                Text("画布排列")
                     .font(.system(size: 13, weight: .semibold))
-                Text(expandModeDescription)
+                Text("窗口横向排开，当前窗口居中，⌥⌘←/→ 切换")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -596,25 +570,19 @@ struct SettingsView: View {
         }
     }
 
-    private var expandModeDescription: String {
-        switch store.preferences.expandMode {
-        case .vertical: "窗口上下错开，露出标题栏"
-        case .horizontal: "窗口左右错开，露出标题栏"
-        default: "窗口依次错开，露出标题栏，方便切换"
-        }
-    }
-
     private var expandStage: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let windowWidth = size.width * 0.46
             let windowHeight = size.height * 0.58
             let gap = store.preferences.stacked.gap
-            let step = 6 + gap * 1.6
-            let shiftX = store.preferences.expandMode == .vertical ? 0.0 : step
-            let shiftY = store.preferences.expandMode == .horizontal ? 0.0 : step
-            let originX = (size.width - (windowWidth + shiftX * 2)) / 2
-            let originY = (size.height - (windowHeight + shiftY * 2)) / 2
+            let widths: [Double] = [size.width * 0.28, size.width * 0.36, size.width * 0.28]
+            let gapPx = 8 + gap * 0.8
+            let total = widths.reduce(0, +) + gapPx * 2
+            let start = (size.width - total) / 2
+            let xs: [Double] = (0..<3).map { index in
+                start + widths.prefix(index).reduce(0, +) + gapPx * Double(index)
+            }
+            let y = (size.height - windowHeight) / 2
 
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -626,8 +594,8 @@ struct SettingsView: View {
                     }
 
                 ForEach(Array((0..<3).reversed()), id: \.self) { index in
-                    windowShape(width: windowWidth, height: windowHeight)
-                        .offset(x: originX + shiftX * Double(index), y: originY + shiftY * Double(index))
+                    windowShape(width: widths[index], height: windowHeight)
+                        .offset(x: xs[index], y: y)
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)

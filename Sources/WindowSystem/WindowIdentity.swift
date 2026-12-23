@@ -49,6 +49,20 @@ final class WindowIdentity: @unchecked Sendable {
             accessibilityElement: accessibilityElement
         )
     }
+
+    func withFrame(_ replacementFrame: WindowFrame) -> WindowIdentity {
+        WindowIdentity(
+            id: id,
+            processID: processID,
+            title: title,
+            frame: replacementFrame,
+            isMinimized: isMinimized,
+            isFullScreen: isFullScreen,
+            isStandard: isStandard,
+            screenUUID: screenUUID,
+            accessibilityElement: accessibilityElement
+        )
+    }
 }
 
 struct WindowFrameUpdate: Sendable {
