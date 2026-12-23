@@ -89,6 +89,7 @@ struct FeatureTourDemoView: View {
         while !Task.isCancelled {
             await playPresetScene()
             await playPileScene()
+            await playCanvasScene()
             await playCycleScene()
             await resetScene()
         }
@@ -118,7 +119,7 @@ struct FeatureTourDemoView: View {
     }
 
     private func playPileScene() async {
-        sceneTitle = "展开 / 收起"
+        sceneTitle = "画布展开 / 收起"
         keycap = "·"
         withAnimation(.easeOut(duration: 0.2)) {
             visibleIDs = ["a", "b", "c"]
@@ -126,20 +127,50 @@ struct FeatureTourDemoView: View {
             focusedID = "a"
             zOrder = ["b", "c", "a"]
         }
+        await wait(900)
+
+        withAnimation(.easeOut(duration: 0.2)) {
+            frames = DemoLayout.frames(mode: .collapsed)
+        }
+        await wait(850)
+
+        withAnimation(.easeOut(duration: 0.24)) {
+            frames = DemoLayout.canvas(active: "b")
+            focusedID = "b"
+            zOrder = ["a", "c", "b"]
+        }
         await wait(1000)
 
         withAnimation(.easeOut(duration: 0.2)) {
             frames = DemoLayout.frames(mode: .collapsed)
+            focusedID = "a"
         }
-        await wait(950)
+        await wait(850)
+    }
 
+    private func playCanvasScene() async {
+        sceneTitle = "画布切换"
+        keycap = "⌘ →"
         withAnimation(.easeOut(duration: 0.2)) {
-            frames = DemoLayout.frames(mode: .stacked)
+            visibleIDs = ["a", "b", "c"]
+            frames = DemoLayout.canvas(active: "b")
+            focusedID = "b"
+            zOrder = ["a", "c", "b"]
         }
-        await wait(1100)
+        await wait(850)
 
-        withAnimation(.easeOut(duration: 0.2)) {
-            frames = DemoLayout.frames(mode: .collapsed)
+        withAnimation(.easeOut(duration: 0.22)) {
+            frames = DemoLayout.canvas(active: "c")
+            focusedID = "c"
+            zOrder = ["a", "b", "c"]
+        }
+        await wait(850)
+
+        keycap = "⌘ ←"
+        withAnimation(.easeOut(duration: 0.22)) {
+            frames = DemoLayout.canvas(active: "a")
+            focusedID = "a"
+            zOrder = ["b", "c", "a"]
         }
         await wait(900)
     }
@@ -149,7 +180,7 @@ struct FeatureTourDemoView: View {
         keycap = "Tab"
         switcherSelection = "b"
         withAnimation(.easeOut(duration: 0.2)) {
-            frames = DemoLayout.frames(mode: .stacked)
+            frames = DemoLayout.canvas(active: "a")
             focusedID = "a"
             zOrder = ["b", "c", "a"]
         }
@@ -170,6 +201,7 @@ struct FeatureTourDemoView: View {
         withAnimation(.easeOut(duration: 0.2)) {
             switcherVisible = false
             focusedID = "b"
+            frames = DemoLayout.canvas(active: "b")
             zOrder = ["a", "c", "b"]
         }
         await wait(1000)
@@ -231,6 +263,24 @@ private enum DemoLayout {
             mode: mode
         ) else { return [:] }
         return Dictionary(uniqueKeysWithValues: arrangement.targets.map { ($0.windowID, $0.frame) })
+    }
+
+    static func canvas(active: String) -> [String: WindowFrame] {
+        let ids = ["a", "b", "c"]
+        let width = 236.0
+        let height = 178.0
+        let spacing = 18.0
+        let slots = WindowGeometry.canvasSlots(widths: Array(repeating: width, count: ids.count), spacing: spacing)
+        guard let activeIndex = ids.firstIndex(of: active) else { return [:] }
+        let offset = size.width / 2 - slots[activeIndex] - width / 2
+        return Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+            (id, WindowFrame(
+                x: offset + slots[index],
+                y: (size.height - height) / 2,
+                width: width,
+                height: height
+            ))
+        })
     }
 
     static func title(for id: String) -> String {
