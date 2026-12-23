@@ -1,52 +1,65 @@
 export const STAGE = { width: 1200, height: 720 };
 
-/** Windows in front-to-back order, matching the switcher strip. */
-export const WINDOW_ORDER = ["browse", "notes", "files"];
+/** Left-to-right canvas order and switcher order. */
+export const WINDOW_ORDER = ["files", "notes", "browse"];
 
 export const WINDOW_TITLES = {
-  browse: "浏览",
-  notes: "笔记",
   files: "文件",
+  notes: "笔记",
+  browse: "浏览",
 };
 
-export const INITIAL = {
-  files: { x: 118, y: 150, w: 420, h: 282, z: 10 },
-  notes: { x: 508, y: 256, w: 356, h: 248, z: 20 },
-  browse: { x: 712, y: 108, w: 404, h: 272, z: 30 },
+export const INITIAL_SIZES = {
+  files: { w: 430, h: 320 },
+  notes: { w: 390, h: 290 },
+  browse: { w: 470, h: 330 },
 };
 
-const PRESET = { w: 720, h: 518 };
-const BASE = {
-  x: (STAGE.width - PRESET.w) / 2,
-  y: (STAGE.height - PRESET.h) / 2,
-  w: PRESET.w,
-  h: PRESET.h,
+export const PRESETS = {
+  1: { w: 420, h: 310 },
+  2: { w: 520, h: 370 },
+  3: { w: 640, h: 440 },
 };
 
-export const CENTERED = { ...BASE, z: INITIAL.browse.z };
+export const GAP = 52;
 
-export const STACK_GAP = 46;
+export function canvasFrames(sizes, active) {
+  const activeIndex = WINDOW_ORDER.indexOf(active);
+  const activeWidth = sizes[active].w;
+  const centerX = STAGE.width / 2;
+  const frames = {};
+  let cursor = 0;
 
-/** Collapsed: every window sits exactly on the base frame. */
-export function pileFrames() {
-  return Object.fromEntries(
-    WINDOW_ORDER.map((id) => [id, { ...BASE, z: INITIAL[id].z }])
-  );
+  WINDOW_ORDER.forEach((id, index) => {
+    if (index > 0) cursor += GAP;
+    frames[id] = {
+      x: cursor,
+      y: (STAGE.height - sizes[id].h) / 2,
+      w: sizes[id].w,
+      h: sizes[id].h,
+    };
+    cursor += sizes[id].w;
+  });
+
+  const activeLeft = frames[active].x;
+  const activeCenter = activeLeft + activeWidth / 2;
+  const offset = centerX - activeCenter;
+
+  WINDOW_ORDER.forEach((id) => {
+    frames[id].x += offset;
+  });
+
+  return frames;
 }
 
-/** Expanded: the same frames cascaded by the configured spacing. */
-export function expandedFrames() {
+export function stackedFrames(sizes, active) {
+  const { w, h } = sizes[active];
   return Object.fromEntries(
-    WINDOW_ORDER.map((id, index) => [id, {
-      ...BASE,
-      x: BASE.x + index * STACK_GAP,
-      y: BASE.y + index * STACK_GAP,
-      z: INITIAL[id].z,
+    WINDOW_ORDER.map((id) => [id, {
+      x: (STAGE.width - w) / 2,
+      y: (STAGE.height - h) / 2,
+      w,
+      h,
     }])
   );
 }
-
-export const SWITCHER_START = 1;
-/** Tab steps through the remaining windows, ending on the committed one. */
-export const SWITCHER_CYCLE = [2, 0, 1];
-export const SWITCHER_COMMIT = SWITCHER_CYCLE[SWITCHER_CYCLE.length - 1];

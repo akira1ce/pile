@@ -84,15 +84,43 @@
 
       <div class="mx-auto mt-14 max-w-5xl sm:mt-20">
         <div data-stage-frame class="stage-frame">
-          <div data-demo-stage class="demo-stage" aria-hidden="true">
+          <div data-demo-stage class="demo-stage" tabindex="0" role="group" aria-label="pile 交互演示">
             <div data-demo-canvas class="demo-canvas"></div>
           </div>
         </div>
+        <div class="demo-controls" data-demo-controls role="group" aria-label="交互演示控制">
+          <button type="button" class="demo-control" data-demo-action="toggle" aria-pressed="true">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">·</kbd></span>
+            <span data-demo-toggle-label>收起画布</span>
+          </button>
+          <span class="demo-controls-divider" aria-hidden="true"></span>
+          <button type="button" class="demo-control" data-demo-action="prev" aria-label="上一个窗口">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥⌘</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">←</kbd></span>
+          </button>
+          <button type="button" class="demo-control" data-demo-action="next" aria-label="下一个窗口">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥⌘</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">→</kbd></span>
+          </button>
+          <span class="demo-controls-divider" aria-hidden="true"></span>
+          <button type="button" class="demo-control" data-demo-action="preset" data-preset="1" aria-label="居中到预设 1" title="居中到预设 1">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">1</kbd></span>
+          </button>
+          <button type="button" class="demo-control" data-demo-action="preset" data-preset="2" aria-label="居中到预设 2" title="居中到预设 2">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">2</kbd></span>
+          </button>
+          <button type="button" class="demo-control" data-demo-action="preset" data-preset="3" aria-label="居中到预设 3" title="居中到预设 3">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">3</kbd></span>
+          </button>
+          <span class="demo-controls-divider" aria-hidden="true"></span>
+          <button type="button" class="demo-control" data-demo-action="switcher" aria-expanded="false">
+            <span class="demo-control-keys"><kbd class="demo-key">⌥</kbd><span class="demo-key-plus">+</span><kbd class="demo-key">Tab</kbd></span>
+            <span>切换器</span>
+          </button>
+        </div>
         <p data-demo-caption class="mx-auto mt-4 max-w-xl text-center text-[13px] leading-6 text-muted">
-          按住 ⌥，用四个快捷键管理当前屏幕的窗口
+          点击任意窗口，或把鼠标移到演示区直接按快捷键；所有操作都保留各窗口的尺寸。
         </p>
         <p class="sr-only">
-          演示动画：按住 Option 后用数字键居中窗口；用中点键收起或展开横向画布，并用 ⌥⌘←/→ 切换画布中心窗口；用 Tab 键打开窗口切换器并选择目标窗口。
+          交互演示：可以点击窗口、下方按钮，或把鼠标移到演示区按 Option 加数字键居中到预设、Option 加点号收起或展开横向画布、Option 加左右方向键切换画布窗口、Option 加 Tab 打开窗口切换器。
         </p>
       </div>
     </section>
@@ -116,7 +144,7 @@
               <kbd class="keycap">·</kbd>
             </div>
             <h2 class="mt-5 text-[17px] font-semibold">画布展开 / 收起</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted">把当前屏幕的窗口摞成一叠，再按一次横向排成画布，当前窗口居中。</p>
+            <p class="mt-1.5 text-sm leading-6 text-muted">把当前屏幕的窗口摞成一叠，再按一次横向排成画布，当前窗口居中，其余窗口向两侧延伸。</p>
           </article>
           <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
             <div class="flex items-center gap-1.5 text-[12px]">
@@ -198,8 +226,8 @@
 
         <article data-reveal-item class="feature-card">
           <div>
-            <h3>多显示器</h3>
-            <p>始终处理当前屏幕。没有聚焦窗口时，切换器使用鼠标所在的屏幕。</p>
+            <h3>多显示器与多桌面</h3>
+            <p>始终处理当前屏幕与桌面；画布状态按桌面保存，切回来继续使用。</p>
           </div>
           <div class="flex items-end gap-2" aria-hidden="true">
             <span class="mini-screen"></span>
@@ -222,7 +250,7 @@
         <article data-reveal-item class="feature-card">
           <div>
             <h3>平滑动画</h3>
-            <p>窗口先移动、再缩放，以 60 fps 步进完成。不喜欢动画可以一键关闭。</p>
+            <p>窗口位置与尺寸统一通过三步 setFrame 平滑过渡，不喜欢动画可以一键关闭。</p>
           </div>
           <div class="mini-motion" aria-hidden="true">
             <svg viewBox="0 0 180 52" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">

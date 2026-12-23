@@ -40,8 +40,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem?
     private var permissionWindow: NSWindow?
     private var preferencesWindow: NSWindow?
-    private var featureTourWindow: NSWindow?
-    private static let featureTourSeenKey = "pile.onboarding.featureTourSeen"
     private var isSettingsClosePromptPresented = false
     private var captureTargetProcessID: pid_t?
     private var observers: [NSObjectProtocol] = []
@@ -99,9 +97,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if window === preferencesWindow {
             preferencesWindow = nil
             captureTargetProcessID = nil
-        }
-        if window === featureTourWindow {
-            featureTourWindow = nil
         }
     }
 
@@ -220,10 +215,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         menu.addItem(updates.makeMenuItem())
 
-        let tour = NSMenuItem(title: "功能介绍", action: #selector(openFeatureTour), keyEquivalent: "")
-        tour.target = self
-        menu.addItem(tour)
-
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -311,10 +302,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         registerConfiguredHotKeys()
         closePermissionGuide()
         guard !suppressWindowPresentation else { return }
-        if !UserDefaults.standard.bool(forKey: Self.featureTourSeenKey) {
-            UserDefaults.standard.set(true, forKey: Self.featureTourSeenKey)
-            showFeatureTour(openSettingsWhenDone: true)
-        } else if preferencesWindow == nil {
+        if preferencesWindow == nil {
             openPreferencesWindow()
         }
     }
@@ -501,43 +489,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             window.animator().setFrame(frame, display: true)
         }
-    }
-
-    private func showFeatureTour(openSettingsWhenDone: Bool) {
-        if let featureTourWindow {
-            NSApplication.shared.activate(ignoringOtherApps: true)
-            featureTourWindow.makeKeyAndOrderFront(nil)
-            return
-        }
-        let view = FeatureTourView(
-            modifierSymbol: preferences.preferences.modifier.symbol,
-            presetCount: preferences.preferences.presets.count,
-            finishTitle: openSettingsWhenDone ? "前往设置" : "开始使用"
-        ) { [weak self] in
-            guard let self else { return }
-            self.featureTourWindow?.close()
-            if openSettingsWhenDone, self.preferencesWindow == nil {
-                self.openPreferencesWindow()
-            }
-        }
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 860, height: 620),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "认识 pile"
-        window.isReleasedWhenClosed = false
-        window.delegate = self
-        window.contentView = NSHostingView(rootView: view)
-        window.center()
-        featureTourWindow = window
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    @objc private func openFeatureTour() {
-        showFeatureTour(openSettingsWhenDone: false)
     }
 
     @objc private func requestAccessibilityAccess() {

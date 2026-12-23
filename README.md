@@ -22,13 +22,13 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 - 🗂 **Horizontal canvas** — `⌥ + ·` gathers every window on the current screen into a centered stack, then spreads them into a horizontal canvas strip with a shared gap while keeping each window's size. The active window stays centered and neighbors can extend off-screen. Press again to collapse around the current active window
 - ↔️ **Canvas switching** — While expanded, `⌥ + ⌘ + ← / →` slides the previous or next window to the center and focuses it; rapid presses retarget smoothly. Clicking a window, using the Dock, opening a URL, or pressing `⌥ + Tab` also recenters the expanded canvas on the activated window
 - ⇥ **Window switcher** — Hold the modifier and press Tab for a horizontal strip in the center of the screen, so you pick a window directly instead of cycling. Hover reveals close / minimize buttons; when a canvas is expanded the strip also lists off-screen canvas windows and recenters your pick; the panel uses Liquid Glass
-- 🖥 **Menu bar app** — No Dock icon, no main window. Trigger every action, check status, and open Settings or the feature tour from the menu
+- 🖥 **Menu bar app** — No Dock icon, no main window. Trigger every action, check status, and open Settings from the menu
 - ⌨️ **Configurable shortcuts** — All shortcuts share one modifier (⌥ / ⌃ / ⇧, default ⌥) and re-register immediately when changed
 - 🚀 **Launch at login** — Powered by `SMAppService`. When launched at login it stays quietly in the menu bar
 - ⬆️ **In-app updates** — Sparkle checks GitHub releases; review the release notes and confirm download, installation and restart. Automatic checks can be disabled in About
 - 🖥 **Multiple displays & desktops** — Actions target the current screen and desktop; canvas state is stored per desktop so switching back restores canvas switching, and unrelated desktops stay untouched
 - ✨ **Smooth animation** — Windows ease into new positions and sizes with the same three-step `setFrame` sequence. Can be disabled in Settings
-- 🧭 **First-run guide** — Walks through the accessibility permission and plays a built-in demo; reopen it from the menu anytime
+- 🧭 **First-run guide** — Walks through the accessibility permission on first launch; the official website has interactive demos of every shortcut
 
 ### Shortcuts
 
@@ -111,7 +111,7 @@ If an updated app reports no access, quit pile, remove its old entry under Syste
 ### First run
 
 1. Launch pile and follow the guide to enable it under System Settings → Privacy & Security → Accessibility
-2. After granting access, the feature tour and Settings open automatically
+2. After granting access, Settings opens automatically
 3. Close Settings and the centering / pile shortcuts become available
 
 ## How it works & permissions
@@ -154,9 +154,7 @@ Sources/
    │  ├─ PreferencesStore.swift        # Preference persistence and validation (UserDefaults + Codable)
    │  └─ LaunchAtLogin.swift           # SMAppService login item
    ├─ Onboarding/
-   │  ├─ PermissionOnboardingView.swift # Accessibility permission onboarding
-   │  ├─ FeatureTourView.swift         # First-run feature tour
-   │  └─ FeatureTourDemoView.swift     # Animated demo inside the feature tour
+   │  └─ PermissionOnboardingView.swift # Accessibility permission onboarding
    └─ Updates/
       └─ UpdateController.swift       # Sparkle lifecycle, menu actions and update preferences
 ```
