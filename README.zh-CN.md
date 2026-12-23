@@ -94,9 +94,9 @@ Sparkle 框架及其辅助程序会一起嵌入，并使用同一张证书签名
 
 1. 递增 `Resources/Info.plist` 中的版本号与 build number，编写 `docs/releases/<版本>.md`。
 2. 运行 `./Scripts/build-dmg.sh release`，得到 DMG 和暂存的已签名更新源 `build/updates/appcast.xml`，更新说明会嵌入其中。
-3. 提交并推送本次代码，再在 GitHub 创建对应提交的 Release，tag 使用版本号（例如 `1.2.0`），上传 `build/pile-<版本>.dmg`。
-4. 运行 `./Scripts/publish-updates.sh`。它会验证本地签名、下载已上传的安装包确认内容一致，然后复制更新源到 `site/appcast.xml`。
-5. 提交更新源并推送到 `main`，现有 Pages 工作流会发布到 `https://akira1ce.github.io/pile/appcast.xml`。
+3. 提交并推送本次代码。
+4. 运行 `./Scripts/release.sh`。它会用版本号作为 tag 创建 GitHub Release、上传 `build/pile-<版本>.dmg`、等待附件可下载，再运行 `publish-updates.sh` 校验签名并同步 `site/appcast.xml`。
+5. 脚本会自动提交并推送更新源到 `main`，现有 Pages 工作流会发布到 `https://akira1ce.github.io/pile/appcast.xml`。如果手动上传了 Release，则改为运行 `./Scripts/publish-updates.sh` 并自行提交更新源。
 
 如果 tag 带 `v`，打包时指定：`PILE_RELEASE_TAG=v1.2.0 ./Scripts/build-dmg.sh release`。请先上传安装包，再同步更新源，避免用户提前收到无法下载的更新。已签名的更新源不要手动修改。首次设置会为初始空更新源签名，此时检查更新显示没有新版本。
 

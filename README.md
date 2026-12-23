@@ -94,9 +94,9 @@ See the [release and in-app update handbook (Chinese)](docs/releasing.md) for th
 
 1. Increase both version fields in `Resources/Info.plist` and add `docs/releases/<version>.md`.
 2. Run `./Scripts/build-dmg.sh release`. It generates the DMG and stages a signed feed in `build/updates/appcast.xml`; release notes are embedded.
-3. Commit and push the release source, create a GitHub Release at that commit with the version as its tag (for example `1.2.0`), and upload `build/pile-<version>.dmg`.
-4. Run `./Scripts/publish-updates.sh`. It verifies the local signatures and downloads the uploaded asset to ensure it matches before copying the feed to `site/appcast.xml`.
-5. Commit and push the updated feed to `main`; the existing Pages workflow deploys it to `https://akira1ce.github.io/pile/appcast.xml`.
+3. Commit and push the release source.
+4. Run `./Scripts/release.sh`. It creates the GitHub Release at the version tag, uploads `build/pile-<version>.dmg`, waits for the asset, then runs `publish-updates.sh` to verify signatures and update `site/appcast.xml`.
+5. The script commits and pushes the updated feed to `main`; the existing Pages workflow deploys it to `https://akira1ce.github.io/pile/appcast.xml`. If you uploaded the release manually, run `./Scripts/publish-updates.sh` instead and commit the feed yourself.
 
 If your release tag includes `v`, set it when packaging: `PILE_RELEASE_TAG=v1.2.0 ./Scripts/build-dmg.sh release`. Upload first, then promote the feed, so users are only notified once the signed archive is available. Do not hand-edit a generated signed feed. The initial empty feed is signed during setup and reports no new updates.
 
