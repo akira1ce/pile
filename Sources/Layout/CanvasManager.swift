@@ -133,6 +133,23 @@ final class CanvasManager {
         onStatus("画布 \(next + 1)/\(ordered.count)")
     }
 
+    func moveActive(reverse: Bool) {
+        guard let key = preferredKey(), var state = states[key] else { return }
+        guard let moved = WindowGeometry.movedCanvasWindowIDs(
+            state.windowIDs,
+            activeID: state.activeWindowID,
+            offset: reverse ? -1 : 1
+        ) else {
+            onStatus(reverse ? "当前窗口已在画布最左侧" : "当前窗口已在画布最右侧")
+            return
+        }
+        state.windowIDs = moved
+        states[key] = state
+        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        let position = (moved.firstIndex(of: state.activeWindowID) ?? 0) + 1
+        onStatus("画布 \(position)/\(moved.count)")
+    }
+
     func switcherSnapshot() -> SwitcherSnapshot? {
         guard let key = preferredKey(), let state = states[key],
               let screen = screen(for: key.screenUUID) else { return nil }
@@ -141,7 +158,7 @@ final class CanvasManager {
         guard let active = ordered.first(where: { $0.id == state.activeWindowID }) ?? ordered.first else { return nil }
         return SwitcherSnapshot(
             screen: screen,
-            orderedWindows: [active] + ordered.filter { $0.id != active.id },
+            orderedWindows: ordered,
             activeWindow: active
         )
     }

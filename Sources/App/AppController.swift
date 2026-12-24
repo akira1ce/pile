@@ -331,7 +331,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if active {
             _ = hotKeys.registerCanvasNavigation(
                 previous: { [weak self] in self?.canvasStep(reverse: true) },
-                next: { [weak self] in self?.canvasStep(reverse: false) }
+                next: { [weak self] in self?.canvasStep(reverse: false) },
+                movePrevious: { [weak self] in self?.canvasMove(reverse: true) },
+                moveNext: { [weak self] in self?.canvasMove(reverse: false) }
             )
         } else {
             hotKeys.unregisterCanvasNavigation()
@@ -550,6 +552,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func canvasStep(reverse: Bool) {
         guard !promptToCloseSettingsWindow() else { return }
         canvas.step(reverse: reverse)
+    }
+
+    private func canvasMove(reverse: Bool) {
+        guard !promptToCloseSettingsWindow() else { return }
+        canvas.moveActive(reverse: reverse)
     }
 
     /// Opens the switcher on the first step and only moves its highlight after

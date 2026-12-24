@@ -18,8 +18,8 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 ## What it does
 
 - **Center** — Center the active window automatically, or resize it into one of up to five screen-relative presets.
-- **Canvas** — Expand the current desktop horizontally so the active window stays centered and neighboring windows extend to either side. Switch windows without losing the layout.
-- **Window switcher** — Hold the modifier and press Tab for a compact strip of visible windows on the current desktop, including off-screen canvas windows. Close or minimize windows directly from the strip.
+- **Canvas** — Expand the current desktop horizontally so the active window stays centered and neighboring windows extend to either side. Switch windows or reorder the active window while keeping the canvas centered.
+- **Window switcher** — Hold the modifier and press Tab for a compact strip of visible windows on the current desktop, including off-screen canvas windows. An expanded canvas keeps its left-to-right order in the strip; close or minimize windows directly from it.
 - **Native behavior** — Menu bar only, configurable modifier key, multiple displays and Spaces, adjustable animations, launch at login, and in-app Sparkle updates.
 
 Every shortcut uses the same configurable modifier: **Option by default**, with Control and Shift available in Settings.
@@ -31,6 +31,7 @@ Every shortcut uses the same configurable modifier: **Option by default**, with 
 | `⌥ + 1–5` | Center the active window at the matching preset size |
 | `⌥ + ·` | Expand or collapse the current desktop as a horizontal canvas |
 | `⌥ + ⌘ + ← / →` | While expanded, move to the previous or next canvas window |
+| `⌥ + ⇧ + ← / →` | While expanded, move the active window left or right in the canvas |
 | `⌥ + Tab` | Open the window switcher |
 
 While the switcher is open, Tab and the arrow keys move the selection. Return or releasing the modifier switches to the selected window; Esc, or clicking outside the strip, cancels. Hovering a window reveals its close and minimize buttons.

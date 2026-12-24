@@ -82,6 +82,7 @@ pile 默认使用 focusedLast。
 - 画布状态：按真实 SpaceID + 屏幕 UUID 保存，不再计算窗口签名，也不再通过 200ms 延迟猜桌面。
 - 画布收起：按 state.activeWindowID 取当前 Window，使用实时 frame 计算居中尺寸，并在收起后重新聚焦该窗口。
 - 画布切换与外部激活：订阅 WindowStore.Change；激活画布成员时移动整组，确保当前成员居中；未处于展开画布时，把激活窗口按原尺寸在所在屏幕居中。
+- 画布顺序：画布状态保持物理从左到右顺序；⌥⇧←/→ 交换当前窗口与相邻成员；展开画布时的 Option+Tab 列表直接使用同一顺序。
 - 窗口切换：WindowFilter.windows 直接生成列表；WindowStore 的关闭、最小化、隐藏和 Space 事件驱动列表更新。
 - 关闭/最小化：只调用 Window.close / Window.minimize，由 AX 通知回流刷新，不手工从缓存删除。
 
@@ -118,7 +119,7 @@ pile 默认使用 focusedLast。
 ## 已完成验证
 
 - swift build 通过。
-- swift test 通过，8 个状态、过滤与画布激活测试覆盖：
+- swift test 通过，10 个状态、过滤与画布交互测试覆盖：
   - 当前 Space 的屏幕外窗口仍可见；
   - 其它 Space 的可见窗口被排除；
   - 最小化与隐藏窗口不作为 visible；
@@ -126,6 +127,8 @@ pile 默认使用 focusedLast。
   - pile 自身窗口被排除；
   - 最小化已聚焦窗口时事件顺序与 Hammerspoon2 一致；
   - 画布排版使用指定的激活窗口索引；
+  - 画布窗口可以左右移动，并在边界停止；
+  - Option+Tab 从当前窗口在画布物理顺序中的位置开始选择；
   - 自动居中会排除全屏、最小化、非标准和 pile 自身窗口。
 - 使用 PILE_SIGN_IDENTITY 覆盖值可完成 debug app bundle 打包验证。
 - 已在真实桌面确认：画布激活窗口左右重排、非展开态激活居中、同一应用多窗口收起保持当前窗口。

@@ -139,7 +139,11 @@ final class FocusSwitcherController {
         }
         guard let target = displayID.flatMap(Self.screen(for:)) ?? NSScreen.main else { return }
         let items = windows.map(Self.item(for:))
-        let selection = Self.wrap(pendingSteps, count: items.count)
+        let selection = Self.selectionIndex(
+            windowIDs: items.map(\.id),
+            anchorID: anchorWindowID,
+            step: pendingSteps
+        )
         pendingSteps = 0
         present(items: items, selection: selection, on: target)
     }
@@ -247,6 +251,13 @@ final class FocusSwitcherController {
         guard count > 0 else { return 0 }
         let remainder = index % count
         return remainder >= 0 ? remainder : remainder + count
+    }
+
+    static func selectionIndex(windowIDs: [Int], anchorID: Int?, step: Int) -> Int {
+        let anchorIndex = anchorID.flatMap { id in
+            windowIDs.firstIndex(of: id)
+        } ?? 0
+        return wrap(anchorIndex + step, count: windowIDs.count)
     }
 }
 

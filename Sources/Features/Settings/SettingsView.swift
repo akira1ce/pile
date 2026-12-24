@@ -212,6 +212,10 @@ struct SettingsView: View {
                 groupDivider
                 shortcutRow(title: "画布 / 收起", keys: "\(store.preferences.modifier.symbol) + ·")
                 groupDivider
+                shortcutRow(title: "画布切换", keys: "⌥⌘ + ←/→")
+                groupDivider
+                shortcutRow(title: "画布移动", keys: "⌥⇧ + ←/→")
+                groupDivider
                 shortcutRow(title: "切换窗口", keys: "\(store.preferences.modifier.symbol) + Tab")
             }
             .settingsGroup()
@@ -562,7 +566,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("画布排列")
                     .font(.system(size: 13, weight: .semibold))
-                Text("窗口横向排开，当前窗口居中，⌥⌘←/→ 切换")
+                Text("窗口横向排开，当前窗口居中；⌥⌘←/→ 切换，⌥⇧←/→ 移动")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }

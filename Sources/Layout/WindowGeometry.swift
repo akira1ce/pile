@@ -184,4 +184,13 @@ enum WindowGeometry {
         windowIDs.firstIndex(of: activeID) ?? 0
     }
 
+    static func movedCanvasWindowIDs(_ windowIDs: [Int], activeID: Int, offset: Int) -> [Int]? {
+        guard let index = windowIDs.firstIndex(of: activeID) else { return nil }
+        let destination = index + offset
+        guard windowIDs.indices.contains(destination) else { return nil }
+        var moved = windowIDs
+        moved.swapAt(index, destination)
+        return moved
+    }
+
 }

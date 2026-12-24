@@ -62,6 +62,30 @@ final class WindowStateTests: XCTestCase {
         )
     }
 
+    func testCanvasWindowOrderMovesOneSlotAndStopsAtTheEdges() {
+        XCTAssertEqual(
+            WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 264, offset: -1),
+            [264, 224, 2702]
+        )
+        XCTAssertEqual(
+            WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 264, offset: 1),
+            [224, 2702, 264]
+        )
+        XCTAssertNil(WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 224, offset: -1))
+        XCTAssertNil(WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 2702, offset: 1))
+    }
+
+    func testCanvasSwitcherStartsNextToTheActiveWindowInVisualOrder() {
+        XCTAssertEqual(
+            FocusSwitcherController.selectionIndex(windowIDs: [224, 264, 2702], anchorID: 264, step: 1),
+            2
+        )
+        XCTAssertEqual(
+            FocusSwitcherController.selectionIndex(windowIDs: [224, 264, 2702], anchorID: 264, step: -1),
+            0
+        )
+    }
+
     func testAutoCenterCandidateExcludesFullscreenMinimizedAndNonstandardWindows() {
         XCTAssertTrue(WindowFilter.isAutoCenterCandidate(makeState(), ownPID: 999))
         XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(isFullscreen: true), ownPID: 999))

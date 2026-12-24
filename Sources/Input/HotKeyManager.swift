@@ -31,6 +31,8 @@ final class HotKeyManager {
     private static let pileIdentifier: UInt32 = 0
     private static let canvasPreviousIdentifier: UInt32 = 100
     private static let canvasNextIdentifier: UInt32 = 101
+    private static let canvasMovePreviousIdentifier: UInt32 = 102
+    private static let canvasMoveNextIdentifier: UInt32 = 103
 
     private let signature: OSType = 0x50494C45 // PILE
     private var eventHandler: EventHandlerRef?
@@ -65,7 +67,9 @@ final class HotKeyManager {
     @discardableResult
     func registerCanvasNavigation(
         previous: @escaping @MainActor @Sendable () -> Void,
-        next: @escaping @MainActor @Sendable () -> Void
+        next: @escaping @MainActor @Sendable () -> Void,
+        movePrevious: @escaping @MainActor @Sendable () -> Void,
+        moveNext: @escaping @MainActor @Sendable () -> Void
     ) -> Bool {
         unregisterCanvasNavigation()
         guard installEventHandler() else { return false }
@@ -80,6 +84,18 @@ final class HotKeyManager {
             identifier: Self.canvasNextIdentifier,
             flags: UInt32(optionKey | cmdKey),
             handler: next
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_LeftArrow),
+            identifier: Self.canvasMovePreviousIdentifier,
+            flags: UInt32(optionKey | shiftKey),
+            handler: movePrevious
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_RightArrow),
+            identifier: Self.canvasMoveNextIdentifier,
+            flags: UInt32(optionKey | shiftKey),
+            handler: moveNext
         ) else {
             unregisterCanvasNavigation()
             return false
@@ -88,7 +104,12 @@ final class HotKeyManager {
     }
 
     func unregisterCanvasNavigation() {
-        for identifier in [Self.canvasPreviousIdentifier, Self.canvasNextIdentifier] {
+        for identifier in [
+            Self.canvasPreviousIdentifier,
+            Self.canvasNextIdentifier,
+            Self.canvasMovePreviousIdentifier,
+            Self.canvasMoveNextIdentifier,
+        ] {
             if let reference = registrations.removeValue(forKey: identifier) {
                 UnregisterEventHotKey(reference)
             }
