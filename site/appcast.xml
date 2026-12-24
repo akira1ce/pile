@@ -4,34 +4,33 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>pile</title>
         <item>
-            <title>1.4.0</title>
-            <pubDate>Wed, 23 Dec 2026 14:37:57 +0800</pubDate>
+            <title>1.5.0</title>
+            <pubDate>Thu, 24 Dec 2026 10:13:52 +0800</pubDate>
             <link>https://akira1ce.github.io/pile/</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.4.0</sparkle:fullReleaseNotesLink>
-            <sparkle:version>9</sparkle:version>
-            <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
+            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.5.0</sparkle:fullReleaseNotesLink>
+            <sparkle:version>10</sparkle:version>
+            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# pile v1.4.0
+            <description sparkle:format="markdown"><![CDATA[# pile v1.5.0
 
 ## 更新内容
 
-- **全新横向画布展开**：按 `⌥·` 把当前屏幕的窗口保留各自尺寸排成横向画布，当前窗口居中，其余窗口向两侧延伸，必要时可以移出屏幕；再按一次按当前窗口尺寸收起。
-- **画布切换**：画布展开时按 `⌥⌘←/→` 把上一个/下一个窗口滑到屏幕中央并聚焦；快速连按时从当前位置平滑续动，不再中断跳动。
-- **聚焦联动**：画布展开后，点击窗口、点 Dock、URL 唤起应用或通过 `⌥Tab` 选择窗口时，都会自动把当前激活窗口移到中央；`⌥Tab` 列表也包含被移到屏幕外的画布窗口。
-- **桌面隔离与恢复**：画布状态按桌面保存，切换到其它桌面不会影响原桌面的窗口；切回已展开的桌面时自动恢复画布切换。
-- **设置简化**：展开页只保留窗口间距和横向画布示意。
-- **功能介绍迁移到官网**：移除应用内功能介绍与循环演示，首次授权后直接打开设置；新官网提供可点击、可按真实快捷键操作的交互动画。
-- **细节修复**：收起时读取当前窗口实时尺寸（先切预设再收起也按新尺寸）；动画写入统一为三步 `setFrame`；更新应用图标。
+- **激活窗口自动居中**：当前桌面没有展开画布时，切换或点击到的标准窗口会保留原尺寸并在所在屏幕居中；画布展开时会移动整组窗口，让激活窗口始终位于中央。
+- **统一窗口切换体验**：Option+Tab、画布方向键、Dock、菜单栏和窗口点击共用同一条激活链路，跨 Space 和屏幕外画布窗口也会经过同一套校正。
+- **当前桌面窗口列表**：按真实 Space 归属取当前桌面窗口，列表包含被画布移到屏幕外的窗口；关闭、最小化和恢复由窗口事件实时更新。
+- **修复同应用窗口收起**：画布收起后保留并重新聚焦收起前处于激活状态的窗口，不再跳回同一应用中的第一个窗口。
+- **窗口核心重构**：以 Hammerspoon2 的窗口仓库、AX worker、Space 查询和窗口操作作为行为基准替换旧的窗口服务，使用稳定 CGWindowID 并移除窗口签名与延迟猜测。
+- **构建与兼容性**：继续支持 macOS 26 及以上版本，设置、快捷键、Option+Tab 浮窗、自动更新和发布脚本保持原有使用方式。
 
 ## 更新说明
 
-需要 macOS 26 或更新版本。安装包含 Sparkle 的旧版本后，可在本版本发布后从菜单栏或「关于 pile」检查更新。
+安装旧版本后，可在本版本发布后从菜单栏或「关于 pile」检查更新。
 ]]></description>
-            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.4.0/pile-1.4.0.dmg" length="2947584" type="application/octet-stream" sparkle:edSignature="auDBO3qPZwCWa6vSwJFhAH2v/2KaoXdAm3A+E/r7HCklBIjX6I+c/utC9RjM7lUJxHsPfAEx7suFSzuilr4mDw=="></enclosure>
+            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.5.0/pile-1.5.0.dmg" length="3113472" type="application/octet-stream" sparkle:edSignature="g7QUIoEDuR6Ntu4xUBs8nfnEpgTRQ/qZc3R1Jdd8ZmSx2TL34MrzCdWv1iaj4dW09NKOnyLDfkoTyiUCChYyCQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: MzUd+mganN63EcLelKaufUKDTLd6bwcR0MMmHY2u9aoJxMdJxHhRuIO2mBEDIl3EhMNsIahFWJ7qlk7hZeKfCw==
-length: 2806
+edSignature: 6UIpZwaxMTxIhSqss+626n+pTuSa+nlJgzMf/plRLK9zP4dEBILCcjYmDfC5mw93so6jiqUikiP6EVUVrw6gDQ==
+length: 2643
 -->
