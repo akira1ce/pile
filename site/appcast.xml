@@ -4,33 +4,31 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>pile</title>
         <item>
-            <title>1.5.0</title>
-            <pubDate>Thu, 24 Dec 2026 10:13:52 +0800</pubDate>
+            <title>1.6.0</title>
+            <pubDate>Thu, 24 Dec 2026 13:40:18 +0800</pubDate>
             <link>https://akira1ce.github.io/pile/</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.5.0</sparkle:fullReleaseNotesLink>
-            <sparkle:version>10</sparkle:version>
-            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
+            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.6.0</sparkle:fullReleaseNotesLink>
+            <sparkle:version>11</sparkle:version>
+            <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# pile v1.5.0
+            <description sparkle:format="markdown"><![CDATA[# pile v1.6.0
 
 ## 更新内容
 
-- **激活窗口自动居中**：当前桌面没有展开画布时，切换或点击到的标准窗口会保留原尺寸并在所在屏幕居中；画布展开时会移动整组窗口，让激活窗口始终位于中央。
-- **统一窗口切换体验**：Option+Tab、画布方向键、Dock、菜单栏和窗口点击共用同一条激活链路，跨 Space 和屏幕外画布窗口也会经过同一套校正。
-- **当前桌面窗口列表**：按真实 Space 归属取当前桌面窗口，列表包含被画布移到屏幕外的窗口；关闭、最小化和恢复由窗口事件实时更新。
-- **修复同应用窗口收起**：画布收起后保留并重新聚焦收起前处于激活状态的窗口，不再跳回同一应用中的第一个窗口。
-- **窗口核心重构**：以 Hammerspoon2 的窗口仓库、AX worker、Space 查询和窗口操作作为行为基准替换旧的窗口服务，使用稳定 CGWindowID 并移除窗口签名与延迟猜测。
-- **构建与兼容性**：继续支持 macOS 26 及以上版本，设置、快捷键、Option+Tab 浮窗、自动更新和发布脚本保持原有使用方式。
+- **画布顺序调整**：画布展开时新增 `⌥⇧←/→`，可以把当前窗口在画布中向左或向右移动一位，到达两端后停止。
+- **Option+Tab 顺序统一**：展开画布时，切换器直接采用画布从左到右的物理顺序，并从当前窗口的位置开始向前或向后选择；调整画布顺序后，切换器会同步反映新顺序。
+- **屏幕边缘停放**：逻辑上完全超出画布的窗口会停留在最外侧屏幕内 10pt，避免系统强制拉回后与其它窗口堆叠；逻辑顺序、原始尺寸和切换行为保持不变。
+- **多显示器边界**：停放判断按所有已连接显示器的完整范围计算，部分可见或落在相邻显示器上的窗口仍保持正常位置。
 
 ## 更新说明
 
 安装旧版本后，可在本版本发布后从菜单栏或「关于 pile」检查更新。
 ]]></description>
-            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.5.0/pile-1.5.0.dmg" length="3113472" type="application/octet-stream" sparkle:edSignature="g7QUIoEDuR6Ntu4xUBs8nfnEpgTRQ/qZc3R1Jdd8ZmSx2TL34MrzCdWv1iaj4dW09NKOnyLDfkoTyiUCChYyCQ=="></enclosure>
+            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.6.0/pile-1.6.0.dmg" length="3116544" type="application/octet-stream" sparkle:edSignature="ICb1ww3Hbvrgd2iWErjCXTOfrahRbC0CgmpfMQdqnF8xbysmKutfsu3usSuEYFSXoWrJDKz3+3qJbr9SFs3cCw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 6UIpZwaxMTxIhSqss+626n+pTuSa+nlJgzMf/plRLK9zP4dEBILCcjYmDfC5mw93so6jiqUikiP6EVUVrw6gDQ==
-length: 2643
+edSignature: fzYi5uAErX12GA5wZGUWm3DMWbOxLc8mzzYK6zHGXmLsyAL6QYlzmsKwwj6vnSP3YQNW9BxQ2m/Tp9UinHH3Cg==
+length: 2265
 -->
