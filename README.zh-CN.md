@@ -121,7 +121,7 @@ Sparkle 框架及其辅助程序会一起嵌入，并使用同一张证书签名
 - **全局快捷键** — 预设与 `·` 使用 Carbon `RegisterEventHotKey`；`⌥ + ⌘ + ← / →` 只在画布展开时注册；`⌥ + Tab` 需要按下 / 松开语义，改由会话级 `CGEvent` tap 处理，被系统禁用后会自动重新启用
 - **切换器浮层** — 非激活的 `NSPanel`（`.nonactivatingPanel`、`popUpMenu` 层级、可加入所有空间），不会抢走当前应用的焦点，悬停与点击也不改变系统焦点
 - **画布状态** — 按真实 Space ID 与显示器 UUID 保存画布；收起时读取当前激活窗口的实时 AX 尺寸，切回原桌面无需用窗口签名猜测
-- **焦点监听** — 按应用的 `AXObserver` worker 把聚焦、应用激活、隐藏和退出写回同一仓库；展开中的画布直接根据这些事件自动居中
+- **焦点监听** — 按应用的 `AXObserver` worker 把聚焦、应用激活、隐藏和退出写回同一仓库；激活窗口会在所在屏幕居中，展开中的画布则整体移动并保持当前窗口居中
 - **窗口管理留在本机** — 窗口信息与偏好保存在本机；Sparkle 通过 HTTPS 检查更新源和下载安装包，不上报系统信息
 
 ## 架构
@@ -139,9 +139,18 @@ Sources/
 ├─ WindowSystem/
 │  ├─ Window.swift                     # 稳定 ID 的窗口模型与操作
 │  ├─ WindowFilter.swift               # 可见、当前 Space 过滤与排序
-│  ├─ WindowStore/                     # 单一 AX 窗口仓库与 worker
+│  ├─ WindowState.swift                # 可见性、Space、焦点与事件顺序
+│  ├─ WindowStore/
+│  │  ├─ WindowStore.swift             # 单一窗口仓库与订阅
+│  │  ├─ AXAppWorker.swift             # 按应用的 AX 队列与观察者
+│  │  ├─ AXEventThread.swift           # 专用 AX 通知 run loop
+│  │  ├─ WindowServerSnapshot.swift    # CGWindowList 与离屏发现
+│  │  └─ WindowStoreInbox.swift        # worker 到主线程的有序事件投递
+│  ├─ RunningApplicationsMonitor.swift # 启动、退出与激活策略监听
 │  ├─ HSSkyLight.swift                 # 运行时加载的 Space 查询
-│  └─ WindowAnimator.swift             # 共享的 AX 帧动画
+│  ├─ WindowScreens.swift              # 当前 Space 与屏幕坐标辅助
+│  ├─ WindowAnimator.swift             # 共享的 AX 帧动画
+│  └─ WindowSystem.swift               # 启动与辅助功能信任检查
 ├─ Input/
 │  ├─ HotKeyManager.swift              # Carbon 全局快捷键（预设、画布展开）
 │  └─ OptionTabMonitor.swift           # CGEvent tap（键盘与外部左键点击取消）
@@ -158,6 +167,8 @@ Sources/
    └─ Updates/
       └─ UpdateController.swift       # Sparkle 生命周期、菜单操作与更新设置
 ```
+
+窗口状态和过滤回归测试位于 `Tests/pileTests/WindowStateTests.swift`。
 
 ## 已知边界
 

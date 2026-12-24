@@ -121,7 +121,7 @@ If an updated app reports no access, quit pile, remove its old entry under Syste
 - **Global shortcuts** — Presets and `·` use Carbon `RegisterEventHotKey`; `⌥ + ⌘ + ← / →` is registered only while a canvas is expanded; `⌥ + Tab` needs press / release semantics, so it goes through a session-level `CGEvent` tap that is re-enabled automatically if the system disables it
 - **Switcher panel** — A non-activating `NSPanel` (`.nonactivatingPanel`, `popUpMenu` level, joins all spaces) that never steals focus; hovering and clicking do not change system focus either
 - **Canvas state** — Each expanded desktop is stored by its real Space ID and display UUID. Collapsing reads the active window's live AX frame; switching back to a Space restores its canvas without guessing from window signatures
-- **Focus tracking** — Per-app `AXObserver` workers update the shared store for window focus, application activation, hiding and quitting. Expanded canvases recenter from those same events
+- **Focus tracking** — Per-app `AXObserver` workers update the shared store for window focus, application activation, hiding and quitting. Activated windows center on their screen, while an expanded canvas shifts as a group to keep the active window centered
 - **Local window management** — Window information and preferences stay on the Mac. Sparkle uses HTTPS to check the update feed and download releases; it does not send system profiles
 
 ## Architecture
@@ -139,9 +139,18 @@ Sources/
 ├─ WindowSystem/
 │  ├─ Window.swift                     # Stable-ID window model and operations
 │  ├─ WindowFilter.swift               # Visible/current-Space filter and sorting
-│  ├─ WindowStore/                     # Single AX-backed window store and workers
+│  ├─ WindowState.swift                # Visibility, Space, focus and event ordering
+│  ├─ WindowStore/
+│  │  ├─ WindowStore.swift             # Single window source and subscriptions
+│  │  ├─ AXAppWorker.swift             # Per-app AX queue and observer
+│  │  ├─ AXEventThread.swift           # Dedicated AX notification run loop
+│  │  ├─ WindowServerSnapshot.swift    # CGWindowList and off-screen discovery
+│  │  └─ WindowStoreInbox.swift        # Ordered worker-to-main event delivery
+│  ├─ RunningApplicationsMonitor.swift # Launch, termination and activation policy
 │  ├─ HSSkyLight.swift                 # Runtime-loaded Space queries
-│  └─ WindowAnimator.swift             # Shared AX frame animation
+│  ├─ WindowScreens.swift              # Current Spaces and screen coordinate helpers
+│  ├─ WindowAnimator.swift             # Shared AX frame animation
+│  └─ WindowSystem.swift               # Startup and Accessibility trust checks
 ├─ Input/
 │  ├─ HotKeyManager.swift              # Carbon global hot keys (presets, canvas expand)
 │  └─ OptionTabMonitor.swift           # CGEvent tap (keyboard and outside left-click cancellation)
@@ -158,6 +167,8 @@ Sources/
    └─ Updates/
       └─ UpdateController.swift       # Sparkle lifecycle, menu actions and update preferences
 ```
+
+Window semantics and filter regressions live in `Tests/pileTests/WindowStateTests.swift`.
 
 ## Known limitations
 

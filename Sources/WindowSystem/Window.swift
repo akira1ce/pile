@@ -164,10 +164,8 @@ final class Window: Hashable {
     @discardableResult
     func focus() -> Bool {
         let previousMainID = NSRunningApplication(processIdentifier: pid).flatMap(WindowStore.focusedWindowID(of:))
-        windowDiagnostic("window.focus.start id=\(id) pid=\(pid) previousMain=\(previousMainID.map(String.init) ?? "nil")")
         let madeMain = becomeMain()
         let broughtToFront = bringToFront()
-        windowDiagnostic("window.focus.action id=\(id) madeMain=\(madeMain) broughtToFront=\(broughtToFront)")
 
         Self.focusReassertion?.cancel()
         Self.focusReassertion = Task { [weak self] in
@@ -176,18 +174,15 @@ final class Window: Hashable {
             Self.focusReassertion = nil
             if let current = NSRunningApplication(processIdentifier: self.pid).flatMap(WindowStore.focusedWindowID(of:)),
                current != self.id, current != previousMainID {
-                windowDiagnostic("window.focus.reassert.skipped id=\(self.id) current=\(current) previousMain=\(previousMainID.map(String.init) ?? "nil")")
                 return
             }
             _ = self.becomeMain()
             if self.id > 0, NSRunningApplication(processIdentifier: self.pid)?.isActive == true {
-                let keyed = Self.makeKey(pid: self.pid, windowID: CGWindowID(self.id))
-                windowDiagnostic("window.focus.reassert id=\(self.id) keyed=\(keyed)")
+                _ = Self.makeKey(pid: self.pid, windowID: CGWindowID(self.id))
             }
         }
         _ = becomeMain()
         let focused = madeMain && broughtToFront
-        windowDiagnostic("window.focus.return id=\(id) focused=\(focused)")
         return focused
     }
 

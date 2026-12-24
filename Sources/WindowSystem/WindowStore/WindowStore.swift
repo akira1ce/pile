@@ -246,7 +246,6 @@ final class WindowStore {
     func subscribe(_ handler: @escaping Handler) -> Subscription {
         let subscription = makeSubscription()
         handlers[subscription.id] = handler
-        windowDiagnostic("store.subscribe id=\(subscription.id) subscribers=\(handlers.count) running=\(isRunning)")
         startIfNeeded()
         return subscription
     }
@@ -269,14 +268,10 @@ final class WindowStore {
     private func unsubscribe(_ id: Int) {
         handlers.removeValue(forKey: id)
         inaccessibleHandlers.removeValue(forKey: id)
-        windowDiagnostic("store.unsubscribe id=\(id) subscribers=\(handlers.count)")
     }
 
     private func deliver(_ change: Change) {
         guard !handlers.isEmpty else { return }
-        if change.events.contains(.windowFocused) {
-            windowDiagnostic("store.deliver id=\(change.windowID) focusEvents=\(change.events.map(\.rawValue).joined(separator: ",")) subscribers=\(handlers.count)")
-        }
         outbox.append(.change(change, subscriptions: Array(handlers.keys)))
     }
 
@@ -292,9 +287,6 @@ final class WindowStore {
             case let .change(change, subscriptions):
                 // Looked up each time: an earlier handler may have cancelled a later subscription
                 for id in subscriptions {
-                    if handlers[id] != nil, change.events.contains(.windowFocused) {
-                        windowDiagnostic("store.flush id=\(id) window=\(change.windowID) focus=\(change.new?.hasFocus == true)")
-                    }
                     handlers[id]?(change)
                 }
             case let .inaccessible(app, subscriptions):
@@ -589,7 +581,6 @@ final class WindowStore {
             lookedFor[pid] = nil
             windowAppeared(window, pid: pid, announce: true)
         case let .focusChanged(pid, id, window):
-            windowDiagnostic("store.workerFocus pid=\(pid) activePID=\(activePID ?? -1) id=\(id.map(String.init) ?? "nil") hasWindow=\(window != nil)")
             if let window {
                 windowAppeared(window, pid: pid, announce: true)
             }
@@ -621,7 +612,6 @@ final class WindowStore {
         isRunning = true
         startedAt = Date()
         AKDebug("WindowStore: starting")
-        windowDiagnostic("store.start subscribers=\(handlers.count)")
 
         let center = NSWorkspace.shared.notificationCenter
         func observe(_ name: Notification.Name, _ action: @escaping @MainActor (WindowStore, NSRunningApplication) -> Void) {
@@ -754,7 +744,6 @@ final class WindowStore {
         let pid = app.resolvedPID
         let previous = activePID
         activePID = pid
-        windowDiagnostic("store.appActivated pid=\(pid) previous=\(previous ?? -1) focusedWindow=\(focusedWindowID.map(String.init) ?? "nil")")
         if workers[pid] == nil, inaccessibleApps[pid] == nil {
             // An active application has windows worth watching, even a background one
             beginWatching(app, announce: true, snapshot: WindowServerSnapshot.current(), evenWithoutWindows: true)
@@ -903,11 +892,6 @@ final class WindowStore {
         change(&tracked.state)
         guard tracked.state != old else { return }
         let events = HSWindowFilterEvent.changes(from: old, to: tracked.state)
-        if events.contains(.windowFocused) || events.contains(.windowUnfocused)
-            || events.contains(.windowInCurrentSpace) || events.contains(.windowNotInCurrentSpace)
-            || events.contains(.windowMinimized) || events.contains(.windowDestroyed) {
-            windowDiagnostic("store.update id=\(id) oldFocus=\(old.hasFocus) newFocus=\(tracked.state.hasFocus) oldSpace=\(old.isInCurrentSpace) newSpace=\(tracked.state.isInCurrentSpace) events=\(events.map(\.rawValue).joined(separator: ","))")
-        }
         if !tracked.state.isVisible {
             tracked.subroleFreshness = .stale
         }
@@ -996,7 +980,6 @@ final class WindowStore {
     }
 
     private func setFocusedWindow(_ id: Int?) {
-        windowDiagnostic("store.focusSet requested=\(id.map(String.init) ?? "nil") current=\(focusedWindowID.map(String.init) ?? "nil") activePID=\(activePID ?? -1)")
         guard id != focusedWindowID else { return }
         let previous = focusedWindowID
         focusedWindowID = id

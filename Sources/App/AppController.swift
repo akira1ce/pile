@@ -26,12 +26,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         controller.onChoose = { [weak self] window, needsFocus in
             guard let self else { return }
-            windowDiagnostic("app.choose window=\(window.id) needsFocus=\(needsFocus)")
             if needsFocus {
                 window.focus()
             }
             self.canvas.handleActivation(of: window)
-            windowDiagnostic("app.choose.activationHandled window=\(window.id)")
         }
         return controller
     }()

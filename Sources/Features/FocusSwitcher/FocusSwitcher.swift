@@ -64,7 +64,6 @@ final class FocusSwitcherController {
         pendingSteps = initialStep
         preferredOrder = overrideWindows?.map(\.id)
         let windows = ordered(overrideWindows ?? availableWindows(), around: anchor?.id)
-        windowDiagnostic("switcher.begin anchor=\(anchor.map { String($0.id) } ?? "nil") override=\(overrideWindows?.map(\.id) ?? []) ordered=\(windows.map(\.id)) initialStep=\(initialStep)")
         present(windows: windows, displayID: Self.displayID(of: screen))
     }
 
@@ -100,7 +99,6 @@ final class FocusSwitcherController {
         }
         let chosen = model.items[model.selection]
         let needsFocus = chosen.window.id != anchorWindowID
-        windowDiagnostic("switcher.commit chosen=\(chosen.window.id) anchor=\(anchorWindowID.map(String.init) ?? "nil") needsFocus=\(needsFocus) hasOnChoose=\(onChoose != nil)")
         dismiss()
         if let onChoose {
             onChoose(chosen.window, needsFocus)
@@ -136,14 +134,12 @@ final class FocusSwitcherController {
 
     private func present(windows: [Window], displayID: CGDirectDisplayID?) {
         guard !windows.isEmpty else {
-            windowDiagnostic("switcher.present.empty")
             onStatus("当前桌面没有可切换的窗口")
             return
         }
         guard let target = displayID.flatMap(Self.screen(for:)) ?? NSScreen.main else { return }
         let items = windows.map(Self.item(for:))
         let selection = Self.wrap(pendingSteps, count: items.count)
-        windowDiagnostic("switcher.present ids=\(items.map(\.id)) selection=\(selection)")
         pendingSteps = 0
         present(items: items, selection: selection, on: target)
     }
