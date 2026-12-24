@@ -199,11 +199,7 @@ enum WindowGeometry {
         return moved
     }
 
-    static func appendedCanvasWindowIDs(_ windowIDs: [Int], windowID: Int) -> [Int] {
-        windowIDs.contains(windowID) ? windowIDs : windowIDs + [windowID]
-    }
-
-    static func parkedCanvasFrame(_ frame: WindowFrame, in screens: [WindowFrame], visibleInset: Double = 10) -> WindowFrame {
+    static func parkedCanvasFrame(_ frame: WindowFrame, in screens: [WindowFrame], visibleInset: Double = 5) -> WindowFrame {
         guard !screens.isEmpty else { return frame }
         let intersectsAnyScreen = screens.contains { screen in
             min(frame.maxX, screen.maxX) > max(frame.x, screen.x)

@@ -28,7 +28,6 @@ final class CanvasManager {
     private let logger = Logger(subsystem: "com.akira1ce.pile", category: "Canvas")
     private var states: [Key: State] = [:]
     private var subscription: WindowStore.Subscription?
-    private var pendingCanvasInsertions: Set<Int> = []
     private var reportedActive = false
 
     init(
@@ -53,7 +52,6 @@ final class CanvasManager {
 
     func clear() {
         states.removeAll()
-        pendingCanvasInsertions.removeAll()
         reportActiveState()
     }
 
@@ -99,7 +97,6 @@ final class CanvasManager {
         let active = windows[activeIndex]
 
         states.removeValue(forKey: key)
-        if states.isEmpty { pendingCanvasInsertions.removeAll() }
         reportActiveState()
         let base = WindowGeometry.centeredFrame(sizeOf: active.frame, in: geometry)
         let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
@@ -190,16 +187,8 @@ final class CanvasManager {
     }
 
     private func handle(_ change: WindowStore.Change) {
-        if change.events.contains(.windowCreated), !currentKeys.isEmpty {
-            pendingCanvasInsertions.insert(change.windowID)
-        }
-        if pendingCanvasInsertions.contains(change.windowID),
-           insertIntoCanvasIfEligible(change.window) {
-            pendingCanvasInsertions.remove(change.windowID)
-        }
         switch change.events.last {
         case .windowDestroyed, .windowMinimized:
-            pendingCanvasInsertions.remove(change.windowID)
             removeWindow(change.windowID)
         case .windowFocused:
             handleActivation(of: change.window)
@@ -214,27 +203,6 @@ final class CanvasManager {
                 handleActivation(of: change.window)
             }
         }
-    }
-
-    private func insertIntoCanvasIfEligible(_ window: Window) -> Bool {
-        guard isCanvasWindow(window),
-              let screenUUID = window.screenUUID,
-              let key = currentKeys.first(where: { $0.screenUUID == screenUUID }),
-              var state = states[key] else {
-            return false
-        }
-        guard !state.windowIDs.contains(window.id) else { return true }
-
-        state.windowIDs = WindowGeometry.appendedCanvasWindowIDs(state.windowIDs, windowID: window.id)
-        state.sizes[window.id] = window.frame
-        if window.state.hasFocus {
-            state.activeWindowID = window.id
-        }
-        states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
-        let position = (state.windowIDs.firstIndex(of: state.activeWindowID) ?? 0) + 1
-        onStatus("画布 \(position)/\(state.windowIDs.count)")
-        return true
     }
 
     private func isCanvasWindow(_ window: Window) -> Bool {
@@ -261,7 +229,6 @@ final class CanvasManager {
         for key in changedKeys {
             applyLayout(key, animated: preferences.preferences.animationsEnabled)
         }
-        if states.isEmpty { pendingCanvasInsertions.removeAll() }
         reportActiveState()
     }
 

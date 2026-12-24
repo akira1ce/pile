@@ -73,14 +73,6 @@ final class WindowStateTests: XCTestCase {
         )
         XCTAssertNil(WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 224, offset: -1))
         XCTAssertNil(WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 2702, offset: 1))
-        XCTAssertEqual(
-            WindowGeometry.appendedCanvasWindowIDs([224, 264, 2702], windowID: 9221),
-            [224, 264, 2702, 9221]
-        )
-        XCTAssertEqual(
-            WindowGeometry.appendedCanvasWindowIDs([224, 264, 2702], windowID: 264),
-            [224, 264, 2702]
-        )
     }
 
     func testCanvasSwitcherStartsNextToTheActiveWindowInVisualOrder() {
@@ -94,7 +86,7 @@ final class WindowStateTests: XCTestCase {
         )
     }
 
-    func testFullyOffscreenCanvasWindowsKeepTenPointsInsideDisplays() {
+    func testFullyOffscreenCanvasWindowsKeepFivePointsInsideDisplays() {
         let screens = [
             WindowFrame(x: 0, y: 0, width: 1_710, height: 1_112),
             WindowFrame(x: 1_710, y: 0, width: 1_920, height: 1_080),
@@ -106,11 +98,11 @@ final class WindowStateTests: XCTestCase {
         XCTAssertEqual(WindowGeometry.parkedCanvasFrame(visible, in: screens), visible)
         XCTAssertEqual(
             WindowGeometry.parkedCanvasFrame(right, in: screens),
-            WindowFrame(x: 3_620, y: 80, width: 1_600, height: 960)
+            WindowFrame(x: 3_625, y: 80, width: 1_600, height: 960)
         )
         XCTAssertEqual(
             WindowGeometry.parkedCanvasFrame(left, in: screens),
-            WindowFrame(x: -1_590, y: 80, width: 1_600, height: 960)
+            WindowFrame(x: -1_595, y: 80, width: 1_600, height: 960)
         )
     }
 
