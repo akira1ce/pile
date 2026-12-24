@@ -70,7 +70,7 @@ struct ScreenGeometry: Sendable {
         } else {
             self.uuid = String(uuid.uint32Value)
         }
-        let mainHeight = Double(NSScreen.main?.frame.maxY ?? 0)
+        let mainHeight = Double(NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY)
         let visibleFrame = screen.visibleFrame
         self.usableFrame = WindowFrame.from(CGRect(
             x: visibleFrame.minX,
@@ -78,7 +78,13 @@ struct ScreenGeometry: Sendable {
             width: visibleFrame.width,
             height: visibleFrame.height
         ))
-        self.screenFrame = WindowFrame.from(screen.frame)
+        let fullFrame = screen.frame
+        self.screenFrame = WindowFrame.from(CGRect(
+            x: fullFrame.minX,
+            y: CGFloat(mainHeight) - fullFrame.maxY,
+            width: fullFrame.width,
+            height: fullFrame.height
+        ))
         self.mainScreenHeight = mainHeight
     }
 
@@ -191,6 +197,36 @@ enum WindowGeometry {
         var moved = windowIDs
         moved.swapAt(index, destination)
         return moved
+    }
+
+    static func parkedCanvasFrame(_ frame: WindowFrame, in screens: [WindowFrame], visibleInset: Double = 10) -> WindowFrame {
+        guard !screens.isEmpty else { return frame }
+        let intersectsAnyScreen = screens.contains { screen in
+            min(frame.maxX, screen.maxX) > max(frame.x, screen.x)
+                && min(frame.maxY, screen.maxY) > max(frame.y, screen.y)
+        }
+        if intersectsAnyScreen { return frame }
+
+        let outerMinX = screens.map(\.x).min() ?? 0
+        let outerMaxX = screens.map(\.maxX).max() ?? 0
+        if frame.maxX <= outerMinX {
+            return WindowFrame(
+                x: outerMinX - frame.width + visibleInset,
+                y: frame.y,
+                width: frame.width,
+                height: frame.height
+            )
+        }
+        if frame.x >= outerMaxX {
+            return WindowFrame(x: outerMaxX - visibleInset, y: frame.y, width: frame.width, height: frame.height)
+        }
+
+        let center = frame.x + frame.width / 2
+        let candidates = screens.flatMap { screen in
+            [screen.x - frame.width + visibleInset, screen.maxX - visibleInset]
+        }
+        let parkedX = candidates.min { abs($0 + frame.width / 2 - center) < abs($1 + frame.width / 2 - center) } ?? frame.x
+        return WindowFrame(x: parkedX, y: frame.y, width: frame.width, height: frame.height)
     }
 
 }

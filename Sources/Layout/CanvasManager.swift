@@ -260,15 +260,25 @@ final class CanvasManager {
         let slots = WindowGeometry.canvasSlots(widths: widths, spacing: preferences.preferences.stacked.gap)
         let visible = geometry.usableFrame
         let offset = visible.x + visible.width / 2 - slots[activeIndex] - widths[activeIndex] / 2
+        let screenFrames = NSScreen.screens.compactMap(ScreenGeometry.init(screen:)).map(\.screenFrame)
         let duration = animated ? WindowAnimator.shared.defaultDuration : 0
+        logger.notice("canvas.park.plan active=\(state.activeWindowID) activeIndex=\(activeIndex) count=\(windows.count) usable=\(Self.describe(visible), privacy: .public) screens=\(screenFrames.map(Self.describe).joined(separator: ";"), privacy: .public) gap=\(self.preferences.preferences.stacked.gap, privacy: .public)")
         for (index, window) in windows.enumerated() {
-            let frame = WindowFrame(
+            let logical = WindowFrame(
                 x: offset + slots[index],
                 y: visible.y + (visible.height - heights[index]) / 2,
                 width: widths[index],
                 height: heights[index]
             )
-            _ = window.moveAndResize(frame, duration: duration)
+            let frame = WindowGeometry.parkedCanvasFrame(logical, in: screenFrames)
+            let before = window.liveFrame.map(Self.describe) ?? "nil"
+            let moved = window.moveAndResize(frame, duration: duration)
+            logger.notice("canvas.park.write index=\(index) id=\(window.id) logical=\(Self.describe(logical), privacy: .public) target=\(Self.describe(frame), privacy: .public) before=\(before, privacy: .public) moved=\(moved, privacy: .public)")
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(500))
+                let actual = window.liveFrame.map(Self.describe) ?? "nil"
+                self.logger.notice("canvas.park.after index=\(index) id=\(window.id) target=\(Self.describe(frame), privacy: .public) actual=\(actual, privacy: .public)")
+            }
         }
     }
 
@@ -302,5 +312,9 @@ final class CanvasManager {
 
     private func screen(for screenUUID: String) -> NSScreen? {
         NSScreen.screens.first { WindowScreens.uuid(of: $0) == screenUUID }
+    }
+
+    private static func describe(_ frame: WindowFrame) -> String {
+        "\(Int(frame.x.rounded())),\(Int(frame.y.rounded())),\(Int(frame.width.rounded())),\(Int(frame.height.rounded()))"
     }
 }

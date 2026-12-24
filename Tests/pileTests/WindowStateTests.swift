@@ -86,6 +86,26 @@ final class WindowStateTests: XCTestCase {
         )
     }
 
+    func testFullyOffscreenCanvasWindowsKeepTenPointsInsideDisplays() {
+        let screens = [
+            WindowFrame(x: 0, y: 0, width: 1_710, height: 1_112),
+            WindowFrame(x: 1_710, y: 0, width: 1_920, height: 1_080),
+        ]
+        let visible = WindowFrame(x: 1_600, y: 80, width: 1_600, height: 960)
+        let right = WindowFrame(x: 4_000, y: 80, width: 1_600, height: 960)
+        let left = WindowFrame(x: -2_000, y: 80, width: 1_600, height: 960)
+
+        XCTAssertEqual(WindowGeometry.parkedCanvasFrame(visible, in: screens), visible)
+        XCTAssertEqual(
+            WindowGeometry.parkedCanvasFrame(right, in: screens),
+            WindowFrame(x: 3_620, y: 80, width: 1_600, height: 960)
+        )
+        XCTAssertEqual(
+            WindowGeometry.parkedCanvasFrame(left, in: screens),
+            WindowFrame(x: -1_590, y: 80, width: 1_600, height: 960)
+        )
+    }
+
     func testAutoCenterCandidateExcludesFullscreenMinimizedAndNonstandardWindows() {
         XCTAssertTrue(WindowFilter.isAutoCenterCandidate(makeState(), ownPID: 999))
         XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(isFullscreen: true), ownPID: 999))
