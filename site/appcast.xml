@@ -4,31 +4,32 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>pile</title>
         <item>
-            <title>1.6.0</title>
-            <pubDate>Thu, 24 Dec 2026 13:40:18 +0800</pubDate>
+            <title>1.6.1</title>
+            <pubDate>Thu, 24 Dec 2026 17:33:32 +0800</pubDate>
             <link>https://akira1ce.github.io/pile/</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.6.0</sparkle:fullReleaseNotesLink>
-            <sparkle:version>11</sparkle:version>
-            <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
+            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/1.6.1</sparkle:fullReleaseNotesLink>
+            <sparkle:version>12</sparkle:version>
+            <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# pile v1.6.0
+            <description sparkle:format="markdown"><![CDATA[# pile v1.6.1
 
 ## 更新内容
 
-- **画布顺序调整**：画布展开时新增 `⌥⇧←/→`，可以把当前窗口在画布中向左或向右移动一位，到达两端后停止。
-- **Option+Tab 顺序统一**：展开画布时，切换器直接采用画布从左到右的物理顺序，并从当前窗口的位置开始向前或向后选择；调整画布顺序后，切换器会同步反映新顺序。
-- **屏幕边缘停放**：逻辑上完全超出画布的窗口会停留在最外侧屏幕内 10pt，避免系统强制拉回后与其它窗口堆叠；逻辑顺序、原始尺寸和切换行为保持不变。
-- **多显示器边界**：停放判断按所有已连接显示器的完整范围计算，部分可见或落在相邻显示器上的窗口仍保持正常位置。
+- **收紧自动居中范围**：焦点变化只重排展开画布中的成员，不再强制居中分屏窗口、菜单栏浮窗或其它桌面窗口。
+- **画布只整理已有成员**：画布展开期间新建的窗口不再自动追加，收起后重新展开即可把新窗口纳入画布。
+- **排除菜单栏轻量窗口**：初始画布收集要求普通标题栏和 WindowServer 普通窗口层，避免菜单栏弹窗被误识别。
+- **调整边缘停放位置**：完全超出画布的窗口在显示区域边缘保留 5pt，降低系统回弹后与其它窗口完全重叠的概率。
+- **站点图标更新**：官网 favicon、页眉、安装说明与页脚同步使用最新的 pile 应用图标。
 
 ## 更新说明
 
 安装旧版本后，可在本版本发布后从菜单栏或「关于 pile」检查更新。
 ]]></description>
-            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.6.0/pile-1.6.0.dmg" length="3116544" type="application/octet-stream" sparkle:edSignature="ICb1ww3Hbvrgd2iWErjCXTOfrahRbC0CgmpfMQdqnF8xbysmKutfsu3usSuEYFSXoWrJDKz3+3qJbr9SFs3cCw=="></enclosure>
+            <enclosure url="https://github.com/akira1ce/pile/releases/download/1.6.1/pile-1.6.1.dmg" length="3115520" type="application/octet-stream" sparkle:edSignature="HUXYkNPEeyPrEjsX96z/bvkM/vKALmv7l2gupqW2WPHHiaTgXw6sqP6j+33K9U+NETujalYjRDo8fYzAmOiaAQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: fzYi5uAErX12GA5wZGUWm3DMWbOxLc8mzzYK6zHGXmLsyAL6QYlzmsKwwj6vnSP3YQNW9BxQ2m/Tp9UinHH3Cg==
-length: 2265
+edSignature: ZgdEiBxJGf9mlzx634adNvtsigOKgXVpbx+dY3hO2MkTBOd1b2++EfJHsdYoV7OSTz2XbBRGvDt2KuNWT0VTBg==
+length: 2230
 -->
