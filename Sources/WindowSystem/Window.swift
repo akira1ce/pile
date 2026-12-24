@@ -75,10 +75,6 @@ final class Window: Hashable {
         return (try? element.attribute(.frame)) ?? state.frame
     }
 
-    var liveFrame: WindowFrame? {
-        (try? element.attribute(.frame)).map(WindowFrame.from)
-    }
-
     /// Matches `HSWindow.moveAndResize`: use the shared animator for timed changes, otherwise
     /// write size, position, size so a cross-screen move isn't clipped by the old screen.
     @discardableResult
