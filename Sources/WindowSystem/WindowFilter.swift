@@ -48,6 +48,7 @@ final class WindowFilter {
             && state.isVisible
             && state.isInCurrentSpace
             && !state.isFullscreen
+            && state.hasTitlebar
             && state.subrole == UIElement.Role.Subrole.standardWindow.rawValue
     }
 

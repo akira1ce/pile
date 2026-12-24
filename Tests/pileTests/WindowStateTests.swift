@@ -120,6 +120,7 @@ final class WindowStateTests: XCTestCase {
         XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(isMinimized: true), ownPID: 999))
         XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(subrole: "AXDialog"), ownPID: 999))
         XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(isOnCurrentSpace: false), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(hasTitlebar: false), ownPID: 999))
         XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(pid: 999), ownPID: 999))
     }
 
@@ -130,6 +131,7 @@ final class WindowStateTests: XCTestCase {
         isMinimized: Bool = false,
         isAppHidden: Bool = false,
         isFullscreen: Bool = false,
+        hasTitlebar: Bool = true,
         isOnCurrentSpace: Bool = true,
         isFocused: Bool = false
     ) -> WindowState {
@@ -146,7 +148,7 @@ final class WindowStateTests: XCTestCase {
             isMinimized: isMinimized,
             isAppHidden: isAppHidden,
             isFullscreen: isFullscreen,
-            hasTitlebar: true,
+            hasTitlebar: hasTitlebar,
             isOnCurrentSpace: isOnCurrentSpace,
             isFocused: isFocused,
             isAppActive: isFocused

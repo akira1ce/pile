@@ -540,11 +540,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         withAdjustableWindow { focused, _, geometry in
-            var windows = WindowFilter(visible: true, currentSpace: true).windows()
-                .filter { !$0.isFullScreen }
-            if !windows.contains(where: { $0.id == focused.id }) {
-                windows.insert(focused, at: 0)
-            }
+            let windows = canvas.initialWindows()
             canvas.enter(focused: focused, windows: windows, geometry: geometry)
         }
     }

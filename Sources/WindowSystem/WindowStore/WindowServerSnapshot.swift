@@ -144,6 +144,13 @@ nonisolated struct WindowServerSnapshot: Sendable {
         return window?[kCGWindowOwnerPID as String] as? pid_t
     }
 
+    static func isNormalLayer(_ id: Int) -> Bool {
+        guard let windowID = CGWindowID(exactly: id) else { return false }
+        let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID) as? [[String: Any]] ?? []
+        return info.first { ($0[kCGWindowNumber as String] as? CGWindowID) == windowID }
+            .flatMap { $0[kCGWindowLayer as String] as? Int } == 0
+    }
+
     /// Whether the WindowServer has the window on any Space. Minimized windows and the windows of
     /// hidden applications are on one; a window that has been ordered out (e.g. one an application
     /// keeps after it's closed) isn't.

@@ -46,6 +46,11 @@ final class CanvasManager {
 
     var hasActiveState: Bool { !currentKeys.isEmpty }
 
+    func initialWindows() -> [Window] {
+        WindowStore.shared.startIfNeeded()
+        return WindowFilter(visible: true, currentSpace: true).windows().filter(isCanvasWindow)
+    }
+
     func clear() {
         states.removeAll()
         pendingCanvasInsertions.removeAll()
@@ -59,15 +64,12 @@ final class CanvasManager {
     }
 
     func enter(focused: Window, windows: [Window], geometry: ScreenGeometry) {
-        var ordered = windows.sorted { lhs, rhs in
+        let ordered = windows.sorted { lhs, rhs in
             let left = lhs.frame
             let right = rhs.frame
             return left.x == right.x ? lhs.id < rhs.id : left.x < right.x
         }
-        if !ordered.contains(where: { $0.id == focused.id }) {
-            ordered.insert(focused, at: 0)
-        }
-        guard !ordered.isEmpty else { return }
+        guard ordered.contains(where: { $0.id == focused.id }) else { return }
 
         let key = Key(spaceID: WindowScreens.currentSpaceID(for: geometry.uuid) ?? 0,
                       screenUUID: geometry.uuid)
@@ -215,7 +217,7 @@ final class CanvasManager {
     }
 
     private func insertIntoCanvasIfEligible(_ window: Window) -> Bool {
-        guard WindowFilter.isCanvasCandidate(window.state, ownPID: ProcessInfo.processInfo.processIdentifier),
+        guard isCanvasWindow(window),
               let screenUUID = window.screenUUID,
               let key = currentKeys.first(where: { $0.screenUUID == screenUUID }),
               var state = states[key] else {
@@ -233,6 +235,11 @@ final class CanvasManager {
         let position = (state.windowIDs.firstIndex(of: state.activeWindowID) ?? 0) + 1
         onStatus("画布 \(position)/\(state.windowIDs.count)")
         return true
+    }
+
+    private func isCanvasWindow(_ window: Window) -> Bool {
+        WindowFilter.isCanvasCandidate(window.state, ownPID: ProcessInfo.processInfo.processIdentifier)
+            && WindowServerSnapshot.isNormalLayer(window.id)
     }
 
     private func removeWindow(_ id: Int) {
