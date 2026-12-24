@@ -73,6 +73,14 @@ final class WindowStateTests: XCTestCase {
         )
         XCTAssertNil(WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 224, offset: -1))
         XCTAssertNil(WindowGeometry.movedCanvasWindowIDs([224, 264, 2702], activeID: 2702, offset: 1))
+        XCTAssertEqual(
+            WindowGeometry.appendedCanvasWindowIDs([224, 264, 2702], windowID: 9221),
+            [224, 264, 2702, 9221]
+        )
+        XCTAssertEqual(
+            WindowGeometry.appendedCanvasWindowIDs([224, 264, 2702], windowID: 264),
+            [224, 264, 2702]
+        )
     }
 
     func testCanvasSwitcherStartsNextToTheActiveWindowInVisualOrder() {
@@ -106,12 +114,13 @@ final class WindowStateTests: XCTestCase {
         )
     }
 
-    func testAutoCenterCandidateExcludesFullscreenMinimizedAndNonstandardWindows() {
-        XCTAssertTrue(WindowFilter.isAutoCenterCandidate(makeState(), ownPID: 999))
-        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(isFullscreen: true), ownPID: 999))
-        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(isMinimized: true), ownPID: 999))
-        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(subrole: "AXDialog"), ownPID: 999))
-        XCTAssertFalse(WindowFilter.isAutoCenterCandidate(makeState(pid: 999), ownPID: 999))
+    func testCanvasCandidateExcludesFullscreenMinimizedNonstandardAndOtherSpaceWindows() {
+        XCTAssertTrue(WindowFilter.isCanvasCandidate(makeState(), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(isFullscreen: true), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(isMinimized: true), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(subrole: "AXDialog"), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(isOnCurrentSpace: false), ownPID: 999))
+        XCTAssertFalse(WindowFilter.isCanvasCandidate(makeState(pid: 999), ownPID: 999))
     }
 
     private func makeState(

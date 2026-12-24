@@ -43,9 +43,10 @@ final class WindowFilter {
         return allows(state)
     }
 
-    static func isAutoCenterCandidate(_ state: WindowState, ownPID: pid_t) -> Bool {
+    static func isCanvasCandidate(_ state: WindowState, ownPID: pid_t) -> Bool {
         state.pid != ownPID
             && state.isVisible
+            && state.isInCurrentSpace
             && !state.isFullscreen
             && state.subrole == UIElement.Role.Subrole.standardWindow.rawValue
     }

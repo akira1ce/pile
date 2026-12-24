@@ -18,7 +18,7 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 ## What it does
 
 - **Center** — Center the active window automatically, or resize it into one of up to five screen-relative presets.
-- **Canvas** — Expand the current desktop horizontally so the active window stays centered and neighboring windows extend to either side. Switch windows or reorder the active window while keeping the canvas centered.
+- **Canvas** — Expand the current desktop horizontally so the active window stays centered and neighboring windows extend to either side. New windows join at the right edge, while existing windows can be switched or reordered without losing the canvas.
 - **Window switcher** — Hold the modifier and press Tab for a compact strip of visible windows on the current desktop, including off-screen canvas windows. An expanded canvas keeps its left-to-right order in the strip; close or minimize windows directly from it.
 - **Native behavior** — Menu bar only, configurable modifier key, multiple displays and Spaces, adjustable animations, launch at login, and in-app Sparkle updates.
 
