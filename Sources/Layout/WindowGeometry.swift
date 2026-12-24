@@ -53,11 +53,6 @@ struct LayoutPreset: Equatable, Sendable {
     }
 }
 
-struct LayoutWindow: Equatable, Sendable {
-    let id: String
-    var frame: WindowFrame
-}
-
 struct ScreenGeometry: Sendable {
     let uuid: String
     let usableFrame: WindowFrame
@@ -151,25 +146,6 @@ enum LayoutMode: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
-struct WindowLayoutState: Sendable {
-    let mode: LayoutMode
-    let orderedWindowIDs: [String]
-    let base: WindowFrame
-    /// Records the applied gap so later setting changes don't invalidate an intact layout.
-    let spacing: Double
-    let screenUUID: String
-}
-
-struct WindowTarget: Sendable {
-    let windowID: String
-    let frame: WindowFrame
-}
-
-enum LayoutCommand: Sendable {
-    case center(focusedWindowID: String, frame: WindowFrame)
-    case arrange(targets: [WindowTarget], resultingState: WindowLayoutState)
-}
-
 enum WindowGeometry {
     static func targetFrame(for preset: LayoutPreset, in screen: ScreenGeometry) -> WindowFrame {
         let visible = screen.usableFrame
@@ -195,64 +171,6 @@ enum WindowGeometry {
         )
     }
 
-    static func stackOffset(count: Int, gap: Double) -> Double {
-        count >= 2 ? gap : 0
-    }
-
-    static func arrangement(
-        windows: [LayoutWindow],
-        focusedWindowID: String,
-        base: WindowFrame,
-        spacing: Double,
-        screen: ScreenGeometry,
-        mode: LayoutMode
-    ) -> (targets: [WindowTarget], state: WindowLayoutState)? {
-        guard !windows.isEmpty, windows.contains(where: { $0.id == focusedWindowID }) else { return nil }
-
-        let targets = windows.enumerated().map { index, window in
-            WindowTarget(
-                windowID: window.id,
-                frame: frame(
-                    at: index,
-                    count: windows.count,
-                    base: base,
-                    spacing: spacing,
-                    mode: mode
-                )
-            )
-        }
-        return (targets, WindowLayoutState(
-            mode: mode,
-            orderedWindowIDs: windows.map(\.id),
-            base: base,
-            spacing: spacing,
-            screenUUID: screen.uuid
-        ))
-    }
-
-    /// Where one window of the pile goes. Adding an expand mode is a new case
-    /// here; collapsing ignores the index and puts everything on the base.
-    private static func frame(
-        at index: Int,
-        count: Int,
-        base: WindowFrame,
-        spacing: Double,
-        mode: LayoutMode
-    ) -> WindowFrame {
-        switch mode {
-        case .collapsed:
-            return base
-        case .stacked, .vertical, .horizontal:
-            let shift = Double(index) * stackOffset(count: count, gap: spacing)
-            return WindowFrame(
-                x: base.x + (mode == .vertical ? 0 : shift),
-                y: base.y + (mode == .horizontal ? 0 : shift),
-                width: base.width,
-                height: base.height
-            )
-        }
-    }
-
     /// Left-to-right slot positions for a horizontal strip of windows.
     static func canvasSlots(widths: [Double], spacing: Double) -> [Double] {
         var x = 0.0
@@ -262,31 +180,8 @@ enum WindowGeometry {
         }
     }
 
-    static func isIntact(
-        state: WindowLayoutState?,
-        windows: [LayoutWindow],
-        screen: ScreenGeometry,
-        tolerance: Double = 4
-    ) -> Bool {
-        guard let state,
-              state.screenUUID == screen.uuid,
-              state.orderedWindowIDs.count == windows.count,
-              Set(state.orderedWindowIDs) == Set(windows.map(\.id)),
-              let expected = arrangement(
-                windows: windows.sorted { lhs, rhs in
-                    (state.orderedWindowIDs.firstIndex(of: lhs.id) ?? .max)
-                        < (state.orderedWindowIDs.firstIndex(of: rhs.id) ?? .max)
-                },
-                focusedWindowID: state.orderedWindowIDs[0],
-                base: state.base,
-                spacing: state.spacing,
-                screen: screen,
-                mode: state.mode
-              ) else { return false }
-
-        let currentByID = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0.frame) })
-        return expected.targets.allSatisfy { target in
-            currentByID[target.windowID]?.isApproximatelyEqual(to: target.frame, tolerance: tolerance) == true
-        }
+    static func canvasActiveIndex(windowIDs: [Int], activeID: Int) -> Int {
+        windowIDs.firstIndex(of: activeID) ?? 0
     }
+
 }

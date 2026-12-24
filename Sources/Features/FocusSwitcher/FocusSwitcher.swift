@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 
 struct FocusSwitcherItem: Identifiable {
-    let id: String
+    let id: Int
     let title: String
     let appName: String
     let icon: NSImage
-    let window: WindowIdentity
+    let window: Window
 }
 
 @MainActor
@@ -20,29 +20,31 @@ final class FocusSwitcherModel: ObservableObject {
     }
 }
 
-/// Shows every window on the active screen as an icon strip while the user holds
-/// the modifier, so they can pick a window directly instead of walking the stack.
+/// Shows the current desktop's visible standard windows while the user holds the modifier.
+/// Window membership comes from `WindowFilter`; `WindowStore` events update the list live.
 @MainActor
 final class FocusSwitcherController {
-    private let accessibility: AccessibilityWindowService
+    private let filter = WindowFilter(visible: true, currentSpace: true)
     private let onStatus: (String) -> Void
-    var onChoose: ((WindowIdentity, Bool) -> Void)?
+    var onChoose: ((Window, Bool) -> Void)?
 
     private var panel: FocusSwitcherPanel?
     private var model: FocusSwitcherModel?
-    private var anchorWindowID: String?
+    private var anchorWindowID: Int?
     private var presentationDisplayID: CGDirectDisplayID?
     private var pendingSteps = 0
-    private var isPresenting = false
-    private var presentationToken = 0
     private var animationsEnabled = true
+    private var preferredOrder: [Int]?
+    private var subscription: WindowStore.Subscription?
 
-    init(accessibility: AccessibilityWindowService, onStatus: @escaping (String) -> Void) {
-        self.accessibility = accessibility
+    init(onStatus: @escaping (String) -> Void) {
         self.onStatus = onStatus
+        subscription = WindowStore.shared.subscribe { [weak self] change in
+            self?.windowsDidChange(change)
+        }
     }
 
-    var isActive: Bool { panel != nil || isPresenting }
+    var isActive: Bool { panel != nil }
 
     /// Uses AppKit screen coordinates, matching CGEvent's unflipped location.
     func contains(_ screenPoint: CGPoint) -> Bool {
@@ -50,56 +52,22 @@ final class FocusSwitcherController {
     }
 
     func begin(
-        anchor: WindowIdentity?,
+        anchor: Window?,
         screen: NSScreen,
         animationsEnabled: Bool,
         initialStep: Int = 0,
-        overrideWindows: [WindowIdentity]? = nil
+        overrideWindows: [Window]? = nil
     ) {
         guard !isActive else { return }
-        isPresenting = true
         self.animationsEnabled = animationsEnabled
         anchorWindowID = anchor?.id
         pendingSteps = initialStep
-        presentationToken &+= 1
-        let token = presentationToken
-        let displayID = Self.displayID(of: screen)
-
-        if let overrideWindows {
-            present(windows: overrideWindows, token: token, displayID: displayID)
-            return
-        }
-
-        accessibility.windows(on: screen, focusedWindowID: anchor?.id) { [weak self] windows in
-            Task { @MainActor [weak self] in
-                self?.present(windows: windows, token: token, displayID: displayID)
-            }
-        }
-    }
-
-    private func present(windows: [WindowIdentity], token: Int, displayID: CGDirectDisplayID?) {
-        guard presentationToken == token else { return }
-        isPresenting = false
-        guard !windows.isEmpty else {
-            pendingSteps = 0
-            onStatus("当前屏幕没有可切换的窗口")
-            return
-        }
-        guard let target = displayID.flatMap(Self.screen(for:)) ?? NSScreen.main else {
-            pendingSteps = 0
-            return
-        }
-        let items = windows.map(Self.item(for:))
-        let selection = Self.wrap(pendingSteps, count: items.count)
-        pendingSteps = 0
-        present(items: items, selection: selection, on: target)
+        preferredOrder = overrideWindows?.map(\.id)
+        let windows = ordered(overrideWindows ?? availableWindows(), around: anchor?.id)
+        present(windows: windows, displayID: Self.displayID(of: screen))
     }
 
     func advance(reverse: Bool) {
-        if isPresenting {
-            pendingSteps += reverse ? -1 : 1
-            return
-        }
         guard let model, !model.items.isEmpty else { return }
         model.selection = Self.wrap(model.selection + (reverse ? -1 : 1), count: model.items.count)
     }
@@ -112,31 +80,21 @@ final class FocusSwitcherController {
 
     func close(_ index: Int) {
         guard let model, model.items.indices.contains(index) else { return }
-        let window = model.items[index].window
-        let id = model.items[index].id
-        accessibility.close(window) { [weak self] succeeded in
-            Task { @MainActor [weak self] in
-                guard let self, succeeded else { return }
-                self.removeItem(id: id)
-            }
+        if !model.items[index].window.close() {
+            onStatus("未能关闭窗口")
         }
     }
 
     func minimize(_ index: Int) {
         guard let model, model.items.indices.contains(index) else { return }
-        let window = model.items[index].window
-        let id = model.items[index].id
-        accessibility.minimize(window) { [weak self] succeeded in
-            Task { @MainActor [weak self] in
-                guard let self, succeeded else { return }
-                self.removeItem(id: id)
-            }
+        if !model.items[index].window.minimize() {
+            onStatus("未能最小化窗口")
         }
     }
 
     func commit() {
         guard let model, model.items.indices.contains(model.selection) else {
-            cancelPending()
+            cancel()
             return
         }
         let chosen = model.items[model.selection]
@@ -145,23 +103,45 @@ final class FocusSwitcherController {
         if let onChoose {
             onChoose(chosen.window, needsFocus)
         } else if needsFocus {
-            accessibility.focus(chosen.window) { _ in }
+            chosen.window.focus()
         }
     }
 
     func cancel() {
-        guard panel != nil else {
-            cancelPending()
-            return
-        }
         dismiss()
     }
 
-    private func cancelPending() {
-        guard isPresenting else { return }
-        presentationToken &+= 1
-        isPresenting = false
+    private func availableWindows() -> [Window] {
+        WindowStore.shared.startIfNeeded()
+        return filter.windows().filter { !$0.isFullScreen }
+    }
+
+    private func ordered(_ windows: [Window], around anchorID: Int?) -> [Window] {
+        let byID = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
+        var result: [Window] = []
+        var used = Set<Int>()
+        if let preferredOrder {
+            for id in preferredOrder {
+                if let window = byID[id], used.insert(id).inserted { result.append(window) }
+            }
+        }
+        if let anchorID, let anchor = byID[anchorID], used.insert(anchorID).inserted {
+            result.append(anchor)
+        }
+        result.append(contentsOf: windows.filter { used.insert($0.id).inserted })
+        return result
+    }
+
+    private func present(windows: [Window], displayID: CGDirectDisplayID?) {
+        guard !windows.isEmpty else {
+            onStatus("当前桌面没有可切换的窗口")
+            return
+        }
+        guard let target = displayID.flatMap(Self.screen(for:)) ?? NSScreen.main else { return }
+        let items = windows.map(Self.item(for:))
+        let selection = Self.wrap(pendingSteps, count: items.count)
         pendingSteps = 0
+        present(items: items, selection: selection, on: target)
     }
 
     private func present(items: [FocusSwitcherItem], selection: Int, on screen: NSScreen) {
@@ -183,17 +163,21 @@ final class FocusSwitcherController {
         }
     }
 
-    private func removeItem(id: String) {
-        guard let model, let index = model.items.firstIndex(where: { $0.id == id }) else { return }
-        model.items.remove(at: index)
-        guard !model.items.isEmpty else {
+    private func windowsDidChange(_ change: WindowStore.Change) {
+        guard panel != nil, let model else { return }
+        let selectedID = model.items.indices.contains(model.selection)
+            ? model.items[model.selection].id
+            : nil
+        let windows = ordered(availableWindows(), around: anchorWindowID)
+        guard !windows.isEmpty else {
             dismiss()
             return
         }
-        if index < model.selection {
-            model.selection -= 1
-        } else if model.selection >= model.items.count {
-            model.selection = model.items.count - 1
+        model.items = windows.map(Self.item(for:))
+        if let selectedID, let selected = model.items.firstIndex(where: { $0.id == selectedID }) {
+            model.selection = selected
+        } else {
+            model.selection = min(model.selection, model.items.count - 1)
         }
         guard let panel, let displayID = presentationDisplayID,
               let screen = Self.screen(for: displayID) else { return }
@@ -228,9 +212,8 @@ final class FocusSwitcherController {
     }
 
     private func dismiss() {
-        presentationToken &+= 1
         pendingSteps = 0
-        isPresenting = false
+        preferredOrder = nil
         model = nil
         presentationDisplayID = nil
         guard let panel else { return }
@@ -238,8 +221,8 @@ final class FocusSwitcherController {
         panel.orderOut(nil)
     }
 
-    private static func item(for window: WindowIdentity) -> FocusSwitcherItem {
-        let app = NSRunningApplication(processIdentifier: window.processID)
+    private static func item(for window: Window) -> FocusSwitcherItem {
+        let app = NSRunningApplication(processIdentifier: window.pid)
         let icon = app?.icon
             ?? NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil)
             ?? NSImage(size: NSSize(width: 64, height: 64))

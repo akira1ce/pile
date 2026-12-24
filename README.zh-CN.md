@@ -4,7 +4,7 @@
 
 # pile
 
-**四个快捷键，把当前屏幕的窗口摆整齐 —— 居中、画布展开、画布切换、窗口切换**
+**四个快捷键，把当前桌面的窗口摆整齐 —— 居中、画布展开、画布切换、窗口切换**
 
 Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 
@@ -19,14 +19,14 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 ## 功能
 
 - 🎯 **居中预设** — 用同一个修饰键加数字键，把聚焦窗口居中到预设尺寸。默认三个、最多五个，宽高按屏幕百分比调节
-- 🗂 **横向画布展开** — `⌥ + ·` 把当前屏幕的窗口居中摞成一叠，再按一次按设定间距横向排成画布，并保留各自尺寸；当前窗口居中，其余窗口向两侧延伸，可以移出屏幕。再按一次按当前窗口尺寸收起
+- 🗂 **横向画布展开** — `⌥ + ·` 把当前桌面的可见标准窗口居中摞成一叠，再按设定间距横向排成画布，并保留各自尺寸；当前窗口居中，其余窗口向两侧延伸，可以移出屏幕。再按一次按当前窗口尺寸收起
 - ↔️ **画布切换** — 展开状态下按 `⌥ + ⌘ + ← / →` 把上一个/下一个窗口滑到屏幕中央并聚焦，连按时平滑续动；点击窗口、Dock、URL 跳转或 `⌥ + Tab` 激活画布窗口时也会自动居中
 - ⇥ **窗口切换器** — 按住修饰键再按 Tab，屏幕中央弹出横向窗口条，直接选目标而不是顺序轮切；画布展开时列表包含被移到屏幕外的画布窗口，选中后自动居中；悬停显示关闭 / 最小化按钮，容器使用 Liquid Glass
 - 🖥 **菜单栏常驻** — 无 Dock 图标、无主窗口；菜单里可触发所有动作、查看当前状态、打开设置
 - ⌨️ **可配置快捷键** — 所有快捷键共用一个修饰键（⌥ / ⌃ / ⇧），默认 ⌥，修改后立即重新注册
 - 🚀 **登录时启动** — 基于 `SMAppService`，可在设置里开关；作为登录项启动时安静地待在菜单栏
 - ⬆️ **应用内更新** — 基于 Sparkle 检查 GitHub 新版本，查看说明后确认下载、安装并重启；可在「关于 pile」关闭自动检查
-- 🖥 **多显示器与多桌面** — 窗口操作始终针对当前屏幕与当前桌面；画布状态按桌面保存，切回已展开的桌面会恢复画布切换，其它桌面互不影响
+- 🖥 **多显示器与多桌面** — 窗口列表跟随当前显示的 Space；画布状态按真实 Space ID 保存，切回已展开的桌面会恢复画布切换，其它桌面互不影响
 - ✨ **平滑动画** — 窗口位置与尺寸统一通过三步 `setFrame` 平滑过渡，可在设置中关闭
 - 🧭 **首次引导** — 首次启动引导授权辅助功能；官网提供可交互的快捷键演示
 
@@ -117,11 +117,11 @@ Sparkle 框架及其辅助程序会一起嵌入，并使用同一张证书签名
 ## 工作原理与权限
 
 - **辅助功能** — 通过 `AXUIElement` 读取窗口位置、尺寸、最小化状态，并执行移动、缩放、关闭、最小化、聚焦与置顶；未授权时快捷键不可用，菜单会提供引导
-- **窗口发现** — 用 `CGWindowListCopyWindowInfo` 获取屏幕上的窗口层级，再用 AX 窗口列表按标题、角色匹配，只保留当前屏幕的标准窗口，顺序即系统的前后层级
+- **窗口发现** — 常驻 `WindowStore` 统一合并 CGWindowList、按应用的 AX worker 与 SkyLight Space 归属；过滤器和功能都读取同一份仓库，当前 Space 的屏幕外窗口也仍然可见
 - **全局快捷键** — 预设与 `·` 使用 Carbon `RegisterEventHotKey`；`⌥ + ⌘ + ← / →` 只在画布展开时注册；`⌥ + Tab` 需要按下 / 松开语义，改由会话级 `CGEvent` tap 处理，被系统禁用后会自动重新启用
 - **切换器浮层** — 非激活的 `NSPanel`（`.nonactivatingPanel`、`popUpMenu` 层级、可加入所有空间），不会抢走当前应用的焦点，悬停与点击也不改变系统焦点
-- **画布状态** — 按窗口签名与显示器 UUID 记录当前桌面的画布；切换桌面时清空激活状态，切回时按重叠窗口恢复画布与快捷键；收起时读取当前激活窗口的实时 AX 尺寸
-- **焦点监听** — 在每个画布应用上挂 `AXObserver` 监听聚焦窗口变化，同时用 `NSWorkspace.didActivateApplicationNotification` 补足 Dock 点击、Cmd+Tab、URL 唤起等应用激活场景，触发后自动居中
+- **画布状态** — 按真实 Space ID 与显示器 UUID 保存画布；收起时读取当前激活窗口的实时 AX 尺寸，切回原桌面无需用窗口签名猜测
+- **焦点监听** — 按应用的 `AXObserver` worker 把聚焦、应用激活、隐藏和退出写回同一仓库；激活窗口会在所在屏幕居中，展开中的画布则整体移动并保持当前窗口居中
 - **窗口管理留在本机** — 窗口信息与偏好保存在本机；Sparkle 通过 HTTPS 检查更新源和下载安装包，不上报系统信息
 
 ## 架构
@@ -134,14 +134,23 @@ Sources/
 │  ├─ main.swift                       # NSApplication 启动入口
 │  └─ AppController.swift              # 生命周期、菜单栏、权限、快捷键与窗口协调
 ├─ Layout/
-│  ├─ LayoutCoordinator.swift          # 居中预设与旧布局状态
-│  ├─ CanvasManager.swift              # 横向画布状态、桌面恢复与方向切换
-│  ├─ WindowFocusObserver.swift        # 按应用监听 AX 聚焦窗口变化
+│  ├─ CanvasManager.swift              # 按 Space 保存的横向画布状态与切换
 │  └─ WindowGeometry.swift             # 屏幕几何、预设与画布槽位计算
 ├─ WindowSystem/
-│  ├─ AccessibilityWindowService.swift # 窗口发现与 AX 窗口操作
-│  ├─ WindowIdentity.swift             # AX 窗口标识、元数据、位置更新与结果
-│  └─ WindowAnimation.swift            # 动画缓动曲线
+│  ├─ Window.swift                     # 稳定 ID 的窗口模型与操作
+│  ├─ WindowFilter.swift               # 可见、当前 Space 过滤与排序
+│  ├─ WindowState.swift                # 可见性、Space、焦点与事件顺序
+│  ├─ WindowStore/
+│  │  ├─ WindowStore.swift             # 单一窗口仓库与订阅
+│  │  ├─ AXAppWorker.swift             # 按应用的 AX 队列与观察者
+│  │  ├─ AXEventThread.swift           # 专用 AX 通知 run loop
+│  │  ├─ WindowServerSnapshot.swift    # CGWindowList 与离屏发现
+│  │  └─ WindowStoreInbox.swift        # worker 到主线程的有序事件投递
+│  ├─ RunningApplicationsMonitor.swift # 启动、退出与激活策略监听
+│  ├─ HSSkyLight.swift                 # 运行时加载的 Space 查询
+│  ├─ WindowScreens.swift              # 当前 Space 与屏幕坐标辅助
+│  ├─ WindowAnimator.swift             # 共享的 AX 帧动画
+│  └─ WindowSystem.swift               # 启动与辅助功能信任检查
 ├─ Input/
 │  ├─ HotKeyManager.swift              # Carbon 全局快捷键（预设、画布展开）
 │  └─ OptionTabMonitor.swift           # CGEvent tap（键盘与外部左键点击取消）
@@ -159,10 +168,12 @@ Sources/
       └─ UpdateController.swift       # Sparkle 生命周期、菜单操作与更新设置
 ```
 
+窗口状态和过滤回归测试位于 `Tests/pileTests/WindowStateTests.swift`。
+
 ## 已知边界
 
 - 最小化、全屏与非标准窗口（对话框、浮动面板等）不会出现在画布与切换器中
 - 画布只支持横向展开；被移到屏幕外的窗口可能受应用自身位置限制，或被系统放到相邻显示器
-- 切换器一次只处理一个屏幕，不会跨屏混合列表
+- 切换器与画布处理当前桌面跨显示器的窗口；开启独立 Space 时取各屏当前 Space 的并集
 - 切换器不提供窗口实时预览、按应用分组或跨全屏空间切换
 - 个别应用的窗口可能拒绝 AX 调整或关闭 / 最小化操作，pile 会保持原状
