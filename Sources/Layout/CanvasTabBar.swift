@@ -16,7 +16,7 @@ final class CanvasTabBarPanel: NSPanel {
             backing: .buffered,
             defer: true
         )
-        level = .popUpMenu
+        level = .normal
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -131,7 +131,9 @@ final class CanvasTabBarController {
                     duration: duration
                 )
             }
-            panel.orderFrontRegardless()
+            if !panel.isVisible {
+                panel.orderFrontRegardless()
+            }
         }
         stopTimerIfIdle()
     }

@@ -1,4 +1,4 @@
-import { STAGE, WINDOW_ORDER, WINDOW_TITLES } from "./layouts.js";
+import { ALL_WINDOWS, STAGE, WINDOW_TITLES } from "./layouts.js";
 
 const ICONS = {
   browse: `
@@ -15,6 +15,11 @@ const ICONS = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3.5 7.5h6l1.8 2h9.2v9.5H3.5z"/>
       <path d="M3.5 7.5V5h6l1.8 2"/>
+    </svg>`,
+  new: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="4" y="5" width="16" height="14" rx="2.5"/>
+      <path d="M12 9v6M9 12h6"/>
     </svg>`,
 };
 
@@ -57,9 +62,15 @@ const BODIES = {
       <div class="demo-browse-hero"></div>
       <div class="demo-browse-row"><span></span><span></span><span></span></div>
     </div>`,
+  new: `
+    <div class="demo-body demo-body--notes">
+      <span class="demo-note-title"></span>
+      <span class="demo-note-line" style="width: 88%"></span>
+      <span class="demo-note-line" style="width: 76%"></span>
+      <span class="demo-note-line" style="width: 82%"></span>
+      <span class="demo-note-line" style="width: 58%"></span>
+    </div>`,
 };
-
-const FOCUSED_Z = 40;
 
 export function applyFrame(el, frame) {
   el.style.left = `${frame.x}px`;
@@ -69,11 +80,9 @@ export function applyFrame(el, frame) {
 }
 
 export function setFocus(view, id) {
-  WINDOW_ORDER.forEach((wid, index) => {
+  ALL_WINDOWS.forEach((wid) => {
     const { el } = view.windows[wid];
-    const focused = wid === id;
-    el.classList.toggle("is-focused", focused);
-    el.style.zIndex = String(focused ? FOCUSED_Z : 10 + index);
+    el.classList.toggle("is-focused", wid === id);
   });
 }
 
@@ -82,7 +91,7 @@ export function buildStage(stage) {
   canvas.replaceChildren();
 
   const windows = {};
-  WINDOW_ORDER.forEach((id) => {
+  ALL_WINDOWS.forEach((id) => {
     const el = document.createElement("div");
     el.className = `demo-window demo-window--${id}`;
     el.dataset.windowId = id;
@@ -105,7 +114,7 @@ export function buildStage(stage) {
   switcher.setAttribute("aria-hidden", "true");
   switcher.innerHTML = `
     <div class="demo-switcher-highlight"></div>
-    ${WINDOW_ORDER.map((id) => `
+    ${ALL_WINDOWS.map((id) => `
       <button type="button" class="demo-switcher-item" data-switcher-id="${id}" aria-label="切换到 ${WINDOW_TITLES[id]}">
         <span class="demo-switcher-icon">${ICONS[id]}</span>
         <span class="demo-switcher-caption">${WINDOW_TITLES[id]}</span>
@@ -149,8 +158,8 @@ export function setSwitcherOpen(view, open) {
   view.switcher.setAttribute("aria-hidden", String(!open));
 }
 
-export function placeSwitcherHighlight(view, index) {
-  const item = view.switcherItems[index];
+export function placeSwitcherHighlight(view, id) {
+  const item = view.switcher.querySelector(`[data-switcher-id="${id}"]`);
   if (!item) return;
   view.highlight.style.width = `${item.offsetWidth}px`;
   view.highlight.style.height = `${item.offsetHeight}px`;

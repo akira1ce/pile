@@ -18,7 +18,7 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 ## What it does
 
 - **Center** — Center the active window automatically, or resize it into one of up to five screen-relative presets.
-- **Canvas** — Expand the current desktop horizontally so the active window stays centered and neighboring windows extend to either side. Switch windows or reorder the active window without losing the canvas.
+- **Canvas** — Expand the current desktop into full-height scrolling columns with the active column centered. Cycle column widths (1/3, 1/2, 2/3) or toggle full width, merge columns into overlapping tab groups, and move windows in or out of groups without losing the canvas. New windows can join automatically (on by default) from Settings.
 - **Window switcher** — Hold the modifier and press Tab for a compact strip of visible windows on the current desktop, including off-screen canvas windows. An expanded canvas keeps its left-to-right order in the strip; close or minimize windows directly from it.
 - **Native behavior** — Menu bar only, configurable modifier key, multiple displays and Spaces, adjustable animations, launch at login, and in-app Sparkle updates.
 
@@ -29,9 +29,13 @@ Every shortcut uses the same configurable modifier: **Option by default**, with 
 | Shortcut | Action |
 | --- | --- |
 | `⌥ + 1–5` | Center the active window at the matching preset size |
-| `⌥ + ·` | Expand or collapse the current desktop as a horizontal canvas |
-| `⌥ + ⌘ + ← / →` | While expanded, move to the previous or next canvas window |
-| `⌥ + ⇧ + ← / →` | While expanded, move the active window left or right in the canvas |
+| `⌥ + ·` | Expand or collapse the current desktop as a scrolling-column canvas |
+| `⌥ + ⌘ + ← / →` | While expanded, focus the previous or next column |
+| `⌥ + ⇧ + ← / →` | While expanded, move a column, join a neighboring tab group, or move the active tab out |
+| `⌥ + ↑ / ↓` | Switch tabs inside the active tab group |
+| `⌥ + T` | Merge the active column with the next column, or split the active tab out |
+| `⌥ + .` | Cycle the active column width between 1/3, 1/2, and 2/3 |
+| `⌥ + ⇧ + F` | Toggle the active column between full width (95%) and its previous width |
 | `⌥ + Tab` | Open the window switcher |
 
 While the switcher is open, Tab and the arrow keys move the selection. Return or releasing the modifier switches to the selected window; Esc, or clicking outside the strip, cancels. Hovering a window reveals its close and minimize buttons.
@@ -68,8 +72,9 @@ Sources/
 │  ├─ main.swift                       # NSApplication entry point
 │  └─ AppController.swift              # Lifecycle, menus, permissions, shortcuts and coordination
 ├─ Layout/
-│  ├─ CanvasManager.swift              # Space-keyed canvas state, focus layout and switching
-│  └─ WindowGeometry.swift             # Presets, screen geometry and canvas slot math
+│  ├─ CanvasManager.swift              # Space-keyed column state, layout, tabs and switching
+│  ├─ CanvasTabBar.swift               # Non-activating tab strip panels for grouped columns
+│  └─ WindowGeometry.swift             # Presets, screen geometry and column layout math
 ├─ WindowSystem/
 │  ├─ Window.swift                     # Stable-ID model plus move, resize, focus, close and minimize
 │  ├─ WindowFilter.swift               # Visible/current-Space filtering and auto-center eligibility
@@ -115,5 +120,5 @@ Tests/
 ## Limitations
 
 - Canvas and switcher lists include visible standard windows; minimized, fullscreen, and non-standard windows are excluded.
-- Canvas expansion is horizontal. Some applications constrain their own window size or refuse off-screen positions.
+- Canvas expansion is horizontal; columns fill 95% of the usable height and width presets use 95% for full width. Some applications constrain their own window size or refuse off-screen positions.
 - Applications that reject Accessibility resizing, minimizing, or closing remain untouched.

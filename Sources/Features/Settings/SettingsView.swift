@@ -26,7 +26,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
 
     var preferredContentSize: CGSize {
         switch self {
-        case .general: CGSize(width: 420, height: 500)
+        case .general: CGSize(width: 420, height: 740)
         case .presets: CGSize(width: 420, height: 600)
         case .about: CGSize(width: 420, height: 400)
         }
@@ -222,9 +222,17 @@ struct SettingsView: View {
                 groupDivider
                 shortcutRow(title: "画布 / 收起", keys: "\(store.preferences.modifier.symbol) + ·")
                 groupDivider
-                shortcutRow(title: "画布切换", keys: "⌥⌘ + ←/→")
+                shortcutRow(title: "切换列", keys: "⌥⌘ + ←/→")
                 groupDivider
-                shortcutRow(title: "画布移动", keys: "⌥⇧ + ←/→")
+                shortcutRow(title: "移动 / 并入 / 移出", keys: "⌥⇧ + ←/→")
+                groupDivider
+                shortcutRow(title: "切换标签", keys: "⌥ + ↑/↓")
+                groupDivider
+                shortcutRow(title: "标签组", keys: "⌥ + T")
+                groupDivider
+                shortcutRow(title: "列宽 1/3 · 1/2 · 2/3", keys: "⌥ + .")
+                groupDivider
+                shortcutRow(title: "整屏宽 / 恢复", keys: "⌥⇧ + F")
                 groupDivider
                 shortcutRow(title: "切换窗口", keys: "\(store.preferences.modifier.symbol) + Tab")
             }
@@ -305,7 +313,7 @@ struct SettingsView: View {
             keyCaps(keys)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
     }
 
     private func keyCaps(_ keys: String) -> some View {
