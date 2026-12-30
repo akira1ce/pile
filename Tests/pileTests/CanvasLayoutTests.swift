@@ -19,19 +19,19 @@ final class CanvasLayoutTests: XCTestCase {
         XCTAssertEqual(frames[1], WindowFrame(x: 610, y: 56, width: 600, height: 724))
     }
 
-    func testCameraScrollsMinimallyToShowActiveColumnAndClampsAtEnds() {
+    func testCameraCentersActiveColumn() {
         let columns = [column([1]), column([2])]
         XCTAssertEqual(
             WindowGeometry.canvasCameraX(activeIndex: 0, current: 0, columns: columns, usableFrame: usable, gap: 10),
-            0
+            -300
         )
         XCTAssertEqual(
             WindowGeometry.canvasCameraX(activeIndex: 1, current: 0, columns: columns, usableFrame: usable, gap: 10),
-            10
+            310
         )
         XCTAssertEqual(
-            WindowGeometry.canvasCameraX(activeIndex: 0, current: 10, columns: columns, usableFrame: usable, gap: 10),
-            0
+            WindowGeometry.canvasCameraX(activeIndex: 0, current: 0, columns: [column([1])], usableFrame: usable, gap: 10),
+            -300
         )
     }
 

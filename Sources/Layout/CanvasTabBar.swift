@@ -35,6 +35,13 @@ final class CanvasTabBarPanel: NSPanel {
 struct CanvasTabBarView: View {
     let items: [CanvasTabBarItem]
     let onSelect: (Int) -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var isDark: Bool { colorScheme == .dark }
+    private var barBackground: Color { isDark ? Color.black.opacity(0.78) : Color.white.opacity(0.94) }
+    private var barStroke: Color { isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.10) }
+    private var idleFill: Color { isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.06) }
+    private var idleText: Color { isDark ? Color.white.opacity(0.92) : Color.black.opacity(0.85) }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -45,12 +52,12 @@ struct CanvasTabBarView: View {
                     Text(item.title)
                         .font(.system(size: 12, weight: item.isActive ? .semibold : .medium))
                         .lineLimit(1)
-                        .foregroundStyle(item.isActive ? Color.white : Color.white.opacity(0.92))
+                        .foregroundStyle(item.isActive ? Color.white : idleText)
                         .padding(.horizontal, 10)
                         .frame(maxWidth: .infinity, minHeight: 24)
                         .background(
                             RoundedRectangle(cornerRadius: 8)
-                                .fill(item.isActive ? Color.accentColor : Color.white.opacity(0.14))
+                                .fill(item.isActive ? Color.accentColor : idleFill)
                         )
                 }
                 .buttonStyle(.plain)
@@ -61,8 +68,8 @@ struct CanvasTabBarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 10)
-                .fill(Color.black.opacity(0.78))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.12), lineWidth: 1))
+                .fill(barBackground)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(barStroke, lineWidth: 1))
         )
     }
 }

@@ -193,6 +193,21 @@ struct SettingsView: View {
                 groupDivider
 
                 preferenceRow(
+                    title: "新窗口自动入列",
+                    subtitle: "画布开启时，新开的窗口自动排到当前列右侧",
+                    symbol: "plus.rectangle.on.rectangle"
+                ) {
+                    Toggle("新窗口自动入列", isOn: Binding(
+                        get: { store.preferences.autoAddNewWindows },
+                        set: { store.setAutoAddNewWindows($0) }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+
+                groupDivider
+
+                preferenceRow(
                     title: "登录时启动",
                     subtitle: launchAtLoginDescription,
                     symbol: "power"

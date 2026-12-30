@@ -274,12 +274,14 @@ final class CanvasManager {
     }
 
     private func isCanvasWindow(_ window: Window) -> Bool {
-        WindowFilter.isCanvasCandidate(window.state, ownPID: ProcessInfo.processInfo.processIdentifier)
+        !window.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && WindowFilter.isCanvasCandidate(window.state, ownPID: ProcessInfo.processInfo.processIdentifier)
             && WindowServerSnapshot.isNormalLayer(window.id)
     }
 
     private func addWindow(_ window: Window) {
-        guard !states.isEmpty, isCanvasWindow(window),
+        guard preferences.preferences.autoAddNewWindows,
+              !states.isEmpty, isCanvasWindow(window),
               !states.values.contains(where: { state in
                   state.columns.contains { $0.windowIDs.contains(window.id) }
               }) else { return }

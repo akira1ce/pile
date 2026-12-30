@@ -59,6 +59,7 @@ struct AppPreferences: Codable, Equatable, Sendable {
     var expandMode: LayoutMode
     var stacked: StackedModeSettings
     var animationsEnabled: Bool
+    var autoAddNewWindows: Bool
     var presets: [WindowPresetSettings]
 
     private enum CodingKeys: String, CodingKey {
@@ -66,6 +67,7 @@ struct AppPreferences: Codable, Equatable, Sendable {
         case expandMode
         case stacked
         case animationsEnabled
+        case autoAddNewWindows
         case presets
     }
 
@@ -79,12 +81,14 @@ struct AppPreferences: Codable, Equatable, Sendable {
         expandMode: LayoutMode = .stacked,
         stacked: StackedModeSettings = .defaults,
         animationsEnabled: Bool = true,
+        autoAddNewWindows: Bool = true,
         presets: [WindowPresetSettings]
     ) {
         self.modifier = modifier
         self.expandMode = expandMode
         self.stacked = stacked
         self.animationsEnabled = animationsEnabled
+        self.autoAddNewWindows = autoAddNewWindows
         self.presets = presets
     }
 
@@ -107,6 +111,7 @@ struct AppPreferences: Codable, Equatable, Sendable {
             )
         }
         animationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .animationsEnabled) ?? true
+        autoAddNewWindows = try container.decodeIfPresent(Bool.self, forKey: .autoAddNewWindows) ?? true
         presets = try container.decode([WindowPresetSettings].self, forKey: .presets)
     }
 
@@ -182,6 +187,12 @@ final class PreferencesStore: ObservableObject {
     func setAnimationsEnabled(_ enabled: Bool) {
         var updated = preferences
         updated.animationsEnabled = enabled
+        save(updated)
+    }
+
+    func setAutoAddNewWindows(_ enabled: Bool) {
+        var updated = preferences
+        updated.autoAddNewWindows = enabled
         save(updated)
     }
 

@@ -258,21 +258,12 @@ enum WindowGeometry {
         gap: Double
     ) -> Double {
         guard columns.indices.contains(activeIndex) else { return cameraX }
-        let total = canvasStripWidth(columns: columns, usableWidth: usableFrame.width, gap: gap)
-        let maxCamera = max(0, total - usableFrame.width)
-        let clamped = min(max(0, cameraX), maxCamera)
         var slotX = 0.0
         for index in 0..<activeIndex {
             slotX += canvasColumnWidth(ratio: columns[index].widthRatio, usableWidth: usableFrame.width) + gap
         }
         let width = canvasColumnWidth(ratio: columns[activeIndex].widthRatio, usableWidth: usableFrame.width)
-        if slotX < clamped {
-            return min(max(0, slotX), maxCamera)
-        }
-        if slotX + width > clamped + usableFrame.width {
-            return min(max(0, slotX + width - usableFrame.width), maxCamera)
-        }
-        return clamped
+        return slotX + width / 2 - usableFrame.width / 2
     }
 
     static func canvasCycledWidthRatio(after current: Double) -> Double {
