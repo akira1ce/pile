@@ -122,3 +122,8 @@ Tests/
 - Canvas and switcher lists include visible standard windows; minimized, fullscreen, and non-standard windows are excluded.
 - Canvas expansion is horizontal; columns fill 95% of the usable height and width presets use 95% for full width. Some applications constrain their own window size or refuse off-screen positions.
 - Applications that reject Accessibility resizing, minimizing, or closing remain untouched.
+
+## Acknowledgements
+
+- [Hammerspoon 2](https://github.com/Hammerspoon/hammerspoon) — pile's window store and Accessibility window operations are adapted from Hammerspoon 2's window core (MIT). Ported files keep their source notes and license copy in [docs/refactor/Hammerspoon2-LICENSE.txt](docs/refactor/Hammerspoon2-LICENSE.txt).
+- [OmniWM](https://github.com/OmniNull/OmniWM) — the Niri-style scrolling columns, column width presets, full-width toggle, and tab groups are inspired by OmniWM's design and interaction model. Pile reimplements them independently and copies no OmniWM code.

@@ -122,3 +122,8 @@ Tests/
 - 画布和切换器只包含可见的标准窗口；最小化、全屏与非标准窗口不会出现。
 - 画布仅支持横向展开；列高占可用高度的 95%，整屏宽为可用宽度的 95%。部分应用会限制自身窗口尺寸，或拒绝把窗口移到屏幕外。
 - 个别应用可能拒绝 Accessibility 调整、最小化或关闭操作，pile 会保持其原状。
+
+## 鸣谢
+
+- [Hammerspoon 2](https://github.com/Hammerspoon/hammerspoon) — pile 的窗口仓库与 Accessibility 窗口操作基于 Hammerspoon 2 的窗口核心（MIT）移植，相关文件保留来源说明与许可证副本 [docs/refactor/Hammerspoon2-LICENSE.txt](docs/refactor/Hammerspoon2-LICENSE.txt)。
+- [OmniWM](https://github.com/OmniNull/OmniWM) — Niri 风格滚动列、列宽预设、整屏宽切换与标签组的交互设计参考了 OmniWM 的设计与思路，pile 独立重写实现，未复制其代码。
