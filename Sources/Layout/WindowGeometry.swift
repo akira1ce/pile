@@ -162,6 +162,7 @@ struct CanvasColumn: Equatable, Sendable {
 }
 
 enum WindowGeometry {
+    static let canvasGap = 10.0
     static let canvasTabBarHeight = 36.0
     static let canvasMinColumnWidth = 240.0
     static let canvasDefaultWidthRatio = 0.5

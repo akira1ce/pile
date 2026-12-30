@@ -178,12 +178,6 @@ final class PreferencesStore: ObservableObject {
         save(updated)
     }
 
-    func setStackedGap(_ value: Double) {
-        var updated = preferences
-        updated.stacked.gap = StackedModeSettings.clampedGap(value)
-        save(updated)
-    }
-
     func setAnimationsEnabled(_ enabled: Bool) {
         var updated = preferences
         updated.animationsEnabled = enabled

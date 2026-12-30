@@ -360,7 +360,7 @@ final class CanvasManager {
             return
         }
         let activeIndex = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
-        let gap = preferences.preferences.stacked.gap
+        let gap = WindowGeometry.canvasGap
         let cameraX = WindowGeometry.canvasCameraX(
             activeIndex: activeIndex,
             current: state.cameraX,
@@ -395,7 +395,7 @@ final class CanvasManager {
             let frames = WindowGeometry.canvasColumnFrames(
                 columns: state.columns,
                 usableFrame: geometry.usableFrame,
-                gap: preferences.preferences.stacked.gap,
+                gap: WindowGeometry.canvasGap,
                 cameraX: state.cameraX
             )
             for (index, column) in state.columns.enumerated() where column.isTabGroup {

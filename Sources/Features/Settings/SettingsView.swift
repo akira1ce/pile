@@ -4,7 +4,6 @@ import SwiftUI
 private enum SettingsCategory: String, CaseIterable, Identifiable {
     case general
     case presets
-    case expand
     case about
 
     var id: String { rawValue }
@@ -13,7 +12,6 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         switch self {
         case .general: "通用"
         case .presets: "预设"
-        case .expand: "展开"
         case .about: "关于"
         }
     }
@@ -22,7 +20,6 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         switch self {
         case .general: "slider.horizontal.3"
         case .presets: "square.grid.2x2"
-        case .expand: "square.on.square"
         case .about: "info.circle"
         }
     }
@@ -31,7 +28,6 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         switch self {
         case .general: CGSize(width: 420, height: 500)
         case .presets: CGSize(width: 420, height: 600)
-        case .expand: CGSize(width: 420, height: 600)
         case .about: CGSize(width: 420, height: 400)
         }
     }
@@ -146,7 +142,6 @@ struct SettingsView: View {
         switch selection {
         case .general: generalPage
         case .presets: presetsPage
-        case .expand: expandPage
         case .about: aboutPage
         }
     }
@@ -541,102 +536,6 @@ struct SettingsView: View {
                         store.setHeight(snap(height + value.translation.height / 2.6 * dy), for: preset.id)
                     }
             )
-    }
-
-    // MARK: - 展开
-
-    private var expandPage: some View {
-        page {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("窗口间距")
-                        .font(.system(size: 13, weight: .medium))
-                    Spacer()
-                    Text("\(Int(store.preferences.stacked.gap)) pt")
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                Slider(
-                    value: Binding(
-                        get: { store.preferences.stacked.gap },
-                        set: { store.setStackedGap($0) }
-                    ),
-                    in: 2...20,
-                    step: 2
-                )
-                HStack {
-                    Text("2 pt")
-                    Spacer()
-                    Text("20 pt")
-                }
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-            }
-            .padding(14)
-            .settingsGroup()
-
-            expandStage
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("画布排列")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("窗口横向排开，当前窗口居中；⌥⌘←/→ 切换，⌥⇧←/→ 移动")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 2)
-        }
-    }
-
-    private var expandStage: some View {
-        GeometryReader { geometry in
-            let size = geometry.size
-            let windowHeight = size.height * 0.58
-            let gap = store.preferences.stacked.gap
-            let widths: [Double] = [size.width * 0.28, size.width * 0.36, size.width * 0.28]
-            let gapPx = 8 + gap * 0.8
-            let total = widths.reduce(0, +) + gapPx * 2
-            let start = (size.width - total) / 2
-            let xs: [Double] = (0..<3).map { index in
-                start + widths.prefix(index).reduce(0, +) + gapPx * Double(index)
-            }
-            let y = (size.height - windowHeight) / 2
-
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.primary.opacity(0.045))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: [4]))
-                            .padding(8)
-                    }
-
-                ForEach(Array((0..<3).reversed()), id: \.self) { index in
-                    windowShape(width: widths[index], height: windowHeight)
-                        .offset(x: xs[index], y: y)
-                }
-            }
-            .frame(width: size.width, height: size.height, alignment: .topLeading)
-        }
-        .frame(height: 196)
-        .accessibilityHidden(true)
-    }
-
-    private func windowShape(width: Double, height: Double) -> some View {
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
-            .fill(Color(nsColor: .windowBackgroundColor))
-            .overlay {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-            }
-            .overlay(alignment: .top) {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.primary.opacity(0.06))
-                    .frame(height: 9)
-            }
-            .frame(width: width, height: height)
-            .shadow(color: .black.opacity(0.08), radius: 3, y: 2)
     }
 
     // MARK: - 关于
