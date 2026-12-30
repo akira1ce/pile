@@ -1479,3 +1479,77 @@ button:focus-visible {
   .download-copy { max-width: 520px; }
   .download-action { flex: none; }
 }
+
+
+/* Section rhythm */
+
+.page-section {
+  padding-block: clamp(88px, 9vw, 128px);
+}
+
+.eyebrow-rule {
+  display: flex;
+  width: 100%;
+  align-items: center;
+}
+
+.eyebrow-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 14px;
+  background: var(--line);
+}
+
+.feature-story {
+  padding: 28px;
+}
+
+.feature-story.is-canvas {
+  row-gap: 28px;
+}
+
+.canvas-detail {
+  padding: 16px 0;
+}
+
+.canvas-details {
+  column-gap: 32px;
+  padding-top: 8px;
+}
+
+.how-card {
+  padding: 28px;
+}
+
+.how-notes {
+  padding-top: 20px;
+}
+
+.download-panel {
+  padding: 40px;
+}
+
+.download-action {
+  gap: 4px;
+}
+
+@media (min-width: 768px) {
+  .feature-story {
+    padding: 40px 44px;
+    gap: 44px;
+  }
+  .download-panel {
+    padding: 48px 56px;
+    border-radius: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .feature-story { padding: 22px; }
+  .download-panel { padding: 28px; }
+}
+
+.site-footer {
+  padding-block: 44px;
+}
