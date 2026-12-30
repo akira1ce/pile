@@ -235,15 +235,15 @@ enum WindowGeometry {
         cameraX: Double
     ) -> [WindowFrame] {
         var slotX = 0.0
-        let blockHeight = usableFrame.height * canvasHeightRatio
-        let blockY = usableFrame.y + (usableFrame.height - blockHeight) / 2
+        let blockHeight = (usableFrame.height * canvasHeightRatio).rounded()
+        let blockY = (usableFrame.y + (usableFrame.height - blockHeight) / 2).rounded()
         return columns.map { column in
-            let width = canvasColumnWidth(ratio: column.widthRatio, usableWidth: usableFrame.width)
+            let width = canvasColumnWidth(ratio: column.widthRatio, usableWidth: usableFrame.width).rounded()
             let topInset = column.isTabGroup ? canvasTabBarHeight : 0
             defer { slotX += width + gap }
             return WindowFrame(
-                x: usableFrame.x + slotX - cameraX,
-                y: blockY + topInset,
+                x: (usableFrame.x + slotX - cameraX).rounded(),
+                y: (blockY + topInset).rounded(),
                 width: width,
                 height: max(0, blockHeight - topInset)
             )

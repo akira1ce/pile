@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-struct CanvasTabBarItem: Identifiable {
+struct CanvasTabBarItem: Identifiable, Equatable {
     let id: Int
     let title: String
     let isActive: Bool
@@ -25,7 +25,7 @@ final class CanvasTabBarPanel: NSPanel {
         hidesOnDeactivate = false
         animationBehavior = .none
         isFloatingPanel = true
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        collectionBehavior = [.fullScreenAuxiliary, .transient, .ignoresCycle]
     }
 
     override var canBecomeKey: Bool { false }
@@ -82,15 +82,29 @@ final class CanvasTabBarController {
         let frame: WindowFrame
     }
 
+    private struct Animation {
+        let start: CGRect
+        let target: CGRect
+        let startTime: TimeInterval
+        let duration: TimeInterval
+    }
+
     var onSelect: ((Int) -> Void)?
     private var panels: [Int: CanvasTabBarPanel] = [:]
+    private var itemsByKey: [Int: [CanvasTabBarItem]] = [:]
+    private var animations: [Int: Animation] = [:]
+    private var timer: Timer?
 
-    func update(entries: [Entry]) {
+    func update(entries: [Entry], duration: TimeInterval = 0) {
         let keys = Set(entries.map(\.key))
         for key in panels.keys where !keys.contains(key) {
             panels.removeValue(forKey: key)?.orderOut(nil)
+            itemsByKey.removeValue(forKey: key)
+            animations.removeValue(forKey: key)
         }
+        let now = ProcessInfo.processInfo.systemUptime
         for entry in entries {
+            let isNew = panels[entry.key] == nil
             let panel: CanvasTabBarPanel
             if let existing = panels[entry.key] {
                 panel = existing
@@ -98,19 +112,84 @@ final class CanvasTabBarController {
                 panel = CanvasTabBarPanel()
                 panels[entry.key] = panel
             }
-            panel.setFrame(entry.frame.cgRect, display: true)
-            panel.contentView = FirstMouseHostingView(rootView: CanvasTabBarView(
-                items: entry.items,
-                onSelect: { [weak self] windowID in self?.onSelect?(windowID) }
-            ))
+            if itemsByKey[entry.key] != entry.items {
+                itemsByKey[entry.key] = entry.items
+                panel.contentView = FirstMouseHostingView(rootView: CanvasTabBarView(
+                    items: entry.items,
+                    onSelect: { [weak self] windowID in self?.onSelect?(windowID) }
+                ))
+            }
+            let target = entry.frame.cgRect
+            if isNew || duration <= 0 || !panel.isVisible {
+                animations.removeValue(forKey: entry.key)
+                panel.setFrame(target, display: true)
+            } else if panel.frame != target {
+                animations[entry.key] = Animation(
+                    start: panel.frame,
+                    target: target,
+                    startTime: now,
+                    duration: duration
+                )
+            }
             panel.orderFrontRegardless()
         }
+        stopTimerIfIdle()
     }
 
     func clear() {
+        animations.removeAll()
+        timer?.invalidate()
+        timer = nil
         for panel in panels.values {
             panel.orderOut(nil)
         }
         panels.removeAll()
+        itemsByKey.removeAll()
+    }
+
+    private func step() {
+        let now = ProcessInfo.processInfo.systemUptime
+        var finished: [Int] = []
+        for (key, animation) in animations {
+            guard let panel = panels[key] else {
+                finished.append(key)
+                continue
+            }
+            let progress = WindowAnimator.progress(
+                elapsed: now - animation.startTime,
+                duration: animation.duration
+            )
+            if progress >= 1 {
+                panel.setFrame(animation.target, display: true)
+                finished.append(key)
+            } else {
+                let frame = WindowAnimator.frame(
+                    from: animation.start,
+                    to: animation.target,
+                    progress: progress
+                )
+                panel.setFrame(frame, display: true)
+            }
+        }
+        for key in finished {
+            animations.removeValue(forKey: key)
+        }
+        stopTimerIfIdle()
+    }
+
+    private func stopTimerIfIdle() {
+        if animations.isEmpty {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: WindowAnimator.stepInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.step()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 }

@@ -64,7 +64,7 @@ final class CanvasManager {
     /// signatures after a delay.
     func refreshSpaceState() {
         reportActiveState()
-        refreshTabBars()
+        tabBars.clear()
     }
 
     func enter(focused: Window, windows: [Window], geometry: ScreenGeometry) {
@@ -107,7 +107,7 @@ final class CanvasManager {
         let active = WindowStore.shared.trackedWindow(withID: state.activeWindowID) ?? windows[0]
 
         states.removeValue(forKey: key)
-        refreshTabBars()
+        refreshTabBars(animated: false)
         reportActiveState()
         let base = WindowGeometry.centeredFrame(sizeOf: active.frame, in: geometry)
         let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
@@ -168,7 +168,7 @@ final class CanvasManager {
         state.columns[columnIndex].activeWindowID = column.windowIDs[next]
         state.activeWindowID = column.windowIDs[next]
         states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        refreshTabBars(animated: false)
         _ = WindowStore.shared.trackedWindow(withID: state.activeWindowID)?.focus()
         onStatus("标签 \(next + 1)/\(column.windowIDs.count)")
     }
@@ -234,10 +234,15 @@ final class CanvasManager {
                 continue
             }
             if state.columns[columnIndex].activeWindowID != window.id || state.activeWindowID != window.id {
+                let activeColumnIndex = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
                 state.columns[columnIndex].activeWindowID = window.id
                 state.activeWindowID = window.id
                 states[key] = state
-                applyLayout(key, animated: preferences.preferences.animationsEnabled)
+                if activeColumnIndex == columnIndex {
+                    refreshTabBars(animated: false)
+                } else {
+                    applyLayout(key, animated: preferences.preferences.animationsEnabled)
+                }
                 onStatus("画布 \(columnIndex + 1)/\(state.columns.count)")
             }
             return true
@@ -255,7 +260,7 @@ final class CanvasManager {
             break
         }
         if change.events.contains(.windowTitleChanged) {
-            refreshTabBars()
+            refreshTabBars(animated: false)
         }
         if !change.isSilent,
            change.events.contains(where: {
@@ -270,6 +275,7 @@ final class CanvasManager {
             if change.new?.hasFocus == true {
                 handleActivation(of: change.window)
             }
+            refreshTabBars(animated: false)
         }
     }
 
@@ -337,18 +343,20 @@ final class CanvasManager {
             applyLayout(key, animated: preferences.preferences.animationsEnabled)
         }
         reportActiveState()
-        refreshTabBars()
+        if changedKeys.isEmpty {
+            refreshTabBars(animated: false)
+        }
     }
 
     private func applyLayout(_ key: Key, animated: Bool) {
         guard let state = states[key], let geometry = geometry(for: key.screenUUID) else {
-            refreshTabBars()
+            refreshTabBars(animated: false)
             return
         }
         guard !state.columns.isEmpty else {
             states.removeValue(forKey: key)
             reportActiveState()
-            refreshTabBars()
+            refreshTabBars(animated: false)
             return
         }
         let activeIndex = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
@@ -373,13 +381,14 @@ final class CanvasManager {
             let frame = WindowGeometry.parkedCanvasFrame(frames[index], in: screenFrames)
             for windowID in column.windowIDs {
                 guard let window = WindowStore.shared.trackedWindow(withID: windowID), !window.isMinimized else { continue }
+                if window.frame.isApproximatelyEqual(to: frame, tolerance: 1) { continue }
                 _ = window.moveAndResize(frame, duration: duration)
             }
         }
-        refreshTabBars()
+        refreshTabBars(animated: animated)
     }
 
-    private func refreshTabBars() {
+    private func refreshTabBars(animated: Bool) {
         var entries: [CanvasTabBarController.Entry] = []
         for key in currentKeys {
             guard let state = states[key], let geometry = geometry(for: key.screenUUID) else { continue }
@@ -415,7 +424,10 @@ final class CanvasManager {
                 ))
             }
         }
-        tabBars.update(entries: entries)
+        let duration = animated && preferences.preferences.animationsEnabled
+            ? WindowAnimator.shared.defaultDuration
+            : 0
+        tabBars.update(entries: entries, duration: duration)
     }
 
     private func selectTab(_ windowID: Int) {
@@ -427,7 +439,7 @@ final class CanvasManager {
             state.columns[columnIndex].activeWindowID = windowID
             state.activeWindowID = windowID
             states[key] = state
-            applyLayout(key, animated: preferences.preferences.animationsEnabled)
+            refreshTabBars(animated: false)
             _ = WindowStore.shared.trackedWindow(withID: windowID)?.focus()
             let position = (state.columns[columnIndex].windowIDs.firstIndex(of: windowID) ?? 0) + 1
             onStatus("标签 \(position)/\(state.columns[columnIndex].windowIDs.count)")
