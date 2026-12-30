@@ -33,6 +33,11 @@ final class HotKeyManager {
     private static let canvasNextIdentifier: UInt32 = 101
     private static let canvasMovePreviousIdentifier: UInt32 = 102
     private static let canvasMoveNextIdentifier: UInt32 = 103
+    private static let canvasTabPreviousIdentifier: UInt32 = 104
+    private static let canvasTabNextIdentifier: UInt32 = 105
+    private static let canvasToggleTabsIdentifier: UInt32 = 106
+    private static let canvasCycleWidthIdentifier: UInt32 = 107
+    private static let canvasFullWidthIdentifier: UInt32 = 108
 
     private let signature: OSType = 0x50494C45 // PILE
     private var eventHandler: EventHandlerRef?
@@ -69,7 +74,12 @@ final class HotKeyManager {
         previous: @escaping @MainActor @Sendable () -> Void,
         next: @escaping @MainActor @Sendable () -> Void,
         movePrevious: @escaping @MainActor @Sendable () -> Void,
-        moveNext: @escaping @MainActor @Sendable () -> Void
+        moveNext: @escaping @MainActor @Sendable () -> Void,
+        tabPrevious: @escaping @MainActor @Sendable () -> Void,
+        tabNext: @escaping @MainActor @Sendable () -> Void,
+        toggleTabs: @escaping @MainActor @Sendable () -> Void,
+        cycleWidth: @escaping @MainActor @Sendable () -> Void,
+        toggleFullWidth: @escaping @MainActor @Sendable () -> Void
     ) -> Bool {
         unregisterCanvasNavigation()
         guard installEventHandler() else { return false }
@@ -96,6 +106,36 @@ final class HotKeyManager {
             identifier: Self.canvasMoveNextIdentifier,
             flags: UInt32(optionKey | shiftKey),
             handler: moveNext
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_UpArrow),
+            identifier: Self.canvasTabPreviousIdentifier,
+            flags: UInt32(optionKey),
+            handler: tabPrevious
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_DownArrow),
+            identifier: Self.canvasTabNextIdentifier,
+            flags: UInt32(optionKey),
+            handler: tabNext
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_ANSI_T),
+            identifier: Self.canvasToggleTabsIdentifier,
+            flags: UInt32(optionKey),
+            handler: toggleTabs
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_ANSI_Period),
+            identifier: Self.canvasCycleWidthIdentifier,
+            flags: UInt32(optionKey),
+            handler: cycleWidth
+        ),
+        registerFixed(
+            keyCode: UInt32(kVK_ANSI_F),
+            identifier: Self.canvasFullWidthIdentifier,
+            flags: UInt32(optionKey | shiftKey),
+            handler: toggleFullWidth
         ) else {
             unregisterCanvasNavigation()
             return false
@@ -109,6 +149,11 @@ final class HotKeyManager {
             Self.canvasNextIdentifier,
             Self.canvasMovePreviousIdentifier,
             Self.canvasMoveNextIdentifier,
+            Self.canvasTabPreviousIdentifier,
+            Self.canvasTabNextIdentifier,
+            Self.canvasToggleTabsIdentifier,
+            Self.canvasCycleWidthIdentifier,
+            Self.canvasFullWidthIdentifier,
         ] {
             if let reference = registrations.removeValue(forKey: identifier) {
                 UnregisterEventHotKey(reference)

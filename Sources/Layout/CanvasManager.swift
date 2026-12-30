@@ -17,15 +17,16 @@ final class CanvasManager {
     }
 
     private struct State {
-        var windowIDs: [Int]
+        var columns: [CanvasColumn]
         var activeWindowID: Int
-        var sizes: [Int: WindowFrame]
+        var cameraX: Double
     }
 
     private let preferences: PreferencesStore
     private let onStatus: @MainActor (String) -> Void
     private let onActiveChanged: @MainActor (Bool) -> Void
     private let logger = Logger(subsystem: "com.akira1ce.pile", category: "Canvas")
+    private let tabBars = CanvasTabBarController()
     private var states: [Key: State] = [:]
     private var subscription: WindowStore.Subscription?
     private var reportedActive = false
@@ -38,6 +39,9 @@ final class CanvasManager {
         self.preferences = preferences
         self.onStatus = onStatus
         self.onActiveChanged = onActiveChanged
+        tabBars.onSelect = { [weak self] windowID in
+            self?.selectTab(windowID)
+        }
         subscription = WindowStore.shared.subscribe { [weak self] change in
             self?.handle(change)
         }
@@ -52,6 +56,7 @@ final class CanvasManager {
 
     func clear() {
         states.removeAll()
+        tabBars.clear()
         reportActiveState()
     }
 
@@ -59,6 +64,7 @@ final class CanvasManager {
     /// signatures after a delay.
     func refreshSpaceState() {
         reportActiveState()
+        refreshTabBars()
     }
 
     func enter(focused: Window, windows: [Window], geometry: ScreenGeometry) {
@@ -71,32 +77,37 @@ final class CanvasManager {
 
         let key = Key(spaceID: WindowScreens.currentSpaceID(for: geometry.uuid) ?? 0,
                       screenUUID: geometry.uuid)
-        var sizes: [Int: WindowFrame] = [:]
-        for window in ordered {
-            sizes[window.id] = window.frame
+        let columns = ordered.map {
+            CanvasColumn(
+                windowIDs: [$0.id],
+                activeWindowID: $0.id,
+                widthRatio: WindowGeometry.canvasDefaultWidthRatio,
+                previousWidthRatio: nil
+            )
         }
-        states[key] = State(windowIDs: ordered.map(\.id), activeWindowID: focused.id, sizes: sizes)
+        states[key] = State(columns: columns, activeWindowID: focused.id, cameraX: 0)
         WindowStore.shared.startIfNeeded()
         applyLayout(key, animated: preferences.preferences.animationsEnabled)
         reportActiveState()
-        logger.info("enter space=\(key.spaceID, privacy: .public) screen=\(key.screenUUID, privacy: .public) windows=\(ordered.count, privacy: .public)")
+        logger.info("enter space=\(key.spaceID, privacy: .public) screen=\(key.screenUUID, privacy: .public) columns=\(columns.count, privacy: .public)")
         onStatus("窗口已排成画布")
     }
 
     func collapseActive() {
         guard let key = preferredKey(), let state = states[key],
               let geometry = geometry(for: key.screenUUID) else { return }
-        let windows = state.windowIDs.compactMap(WindowStore.shared.trackedWindow(withID:))
+        let windows = state.columns.flatMap(\.windowIDs)
+            .compactMap(WindowStore.shared.trackedWindow(withID:))
             .filter { !$0.isMinimized }
         guard !windows.isEmpty else {
             states.removeValue(forKey: key)
             reportActiveState()
             return
         }
-        let activeIndex = WindowGeometry.canvasActiveIndex(windowIDs: windows.map(\.id), activeID: state.activeWindowID)
-        let active = windows[activeIndex]
+        let active = WindowStore.shared.trackedWindow(withID: state.activeWindowID) ?? windows[0]
 
         states.removeValue(forKey: key)
+        refreshTabBars()
         reportActiveState()
         let base = WindowGeometry.centeredFrame(sizeOf: active.frame, in: geometry)
         let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
@@ -109,53 +120,100 @@ final class CanvasManager {
         onStatus(succeeded ? "窗口已居中收起" : "部分窗口未能调整")
     }
 
-    func updateWindowFrame(_ frame: WindowFrame, for windowID: Int) {
-        for key in states.keys {
-            states[key]?.sizes[windowID] = frame
-        }
-    }
-
     func step(reverse: Bool) {
         guard let key = preferredKey(), var state = states[key] else {
             return
         }
-        let ordered = state.windowIDs.filter { WindowStore.shared.trackedWindow(withID: $0)?.isMinimized == false }
-        guard ordered.count > 1 else {
-            return
-        }
-        let current = ordered.firstIndex(of: state.activeWindowID) ?? 0
-        let next = min(max(current + (reverse ? -1 : 1), 0), ordered.count - 1)
-        guard next != current else {
-            return
-        }
-        state.activeWindowID = ordered[next]
+        let count = state.columns.count
+        guard count > 1 else { return }
+        let current = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
+        let next = min(max(current + (reverse ? -1 : 1), 0), count - 1)
+        guard next != current else { return }
+        state.activeWindowID = state.columns[next].activeWindowID
         states[key] = state
-        _ = WindowStore.shared.trackedWindow(withID: ordered[next])?.focus()
         applyLayout(key, animated: preferences.preferences.animationsEnabled)
-        onStatus("画布 \(next + 1)/\(ordered.count)")
+        _ = WindowStore.shared.trackedWindow(withID: state.activeWindowID)?.focus()
+        onStatus("画布 \(next + 1)/\(count)")
     }
 
     func moveActive(reverse: Bool) {
         guard let key = preferredKey(), var state = states[key] else { return }
-        guard let moved = WindowGeometry.movedCanvasWindowIDs(
-            state.windowIDs,
-            activeID: state.activeWindowID,
+        guard let result = WindowGeometry.canvasMovedActive(
+            columns: state.columns,
+            activeWindowID: state.activeWindowID,
             offset: reverse ? -1 : 1
         ) else {
             onStatus(reverse ? "当前窗口已在画布最左侧" : "当前窗口已在画布最右侧")
             return
         }
-        state.windowIDs = moved
+        state.columns = result.0
+        state.activeWindowID = result.1
         states[key] = state
         applyLayout(key, animated: preferences.preferences.animationsEnabled)
-        let position = (moved.firstIndex(of: state.activeWindowID) ?? 0) + 1
-        onStatus("画布 \(position)/\(moved.count)")
+        let position = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID) + 1
+        onStatus("画布 \(position)/\(state.columns.count)")
+    }
+
+    func stepTab(reverse: Bool) {
+        guard let key = preferredKey(), var state = states[key] else { return }
+        let columnIndex = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
+        guard state.columns.indices.contains(columnIndex) else { return }
+        let column = state.columns[columnIndex]
+        guard column.isTabGroup,
+              let current = column.windowIDs.firstIndex(of: state.activeWindowID) else {
+            onStatus("当前列只有一个窗口")
+            return
+        }
+        let next = WindowGeometry.canvasNextTabIndex(count: column.windowIDs.count, current: current, offset: reverse ? -1 : 1)
+        state.columns[columnIndex].activeWindowID = column.windowIDs[next]
+        state.activeWindowID = column.windowIDs[next]
+        states[key] = state
+        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        _ = WindowStore.shared.trackedWindow(withID: state.activeWindowID)?.focus()
+        onStatus("标签 \(next + 1)/\(column.windowIDs.count)")
+    }
+
+    func toggleTabs() {
+        guard let key = preferredKey(), var state = states[key] else { return }
+        let columnIndex = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
+        let wasGroup = state.columns.indices.contains(columnIndex) && state.columns[columnIndex].isTabGroup
+        guard let result = WindowGeometry.canvasMergedOrSplit(columns: state.columns, activeWindowID: state.activeWindowID) else {
+            onStatus("右侧没有可合并的窗口")
+            return
+        }
+        state.columns = result.0
+        state.activeWindowID = result.1
+        states[key] = state
+        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        onStatus(wasGroup ? "已拆出标签" : "已合并为标签组")
+    }
+
+    func cycleWidth() {
+        guard let key = preferredKey(), var state = states[key] else { return }
+        let index = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
+        guard state.columns.indices.contains(index) else { return }
+        state.columns[index].widthRatio = WindowGeometry.canvasCycledWidthRatio(after: state.columns[index].widthRatio)
+        state.columns[index].previousWidthRatio = nil
+        states[key] = state
+        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        let percent = Int((state.columns[index].widthRatio * 100).rounded())
+        onStatus("列宽 \(percent)%")
+    }
+
+    func toggleFullWidth() {
+        guard let key = preferredKey(), var state = states[key] else { return }
+        let index = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
+        guard state.columns.indices.contains(index) else { return }
+        state.columns[index] = WindowGeometry.canvasToggledFullWidth(state.columns[index])
+        states[key] = state
+        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        onStatus(state.columns[index].widthRatio >= WindowGeometry.canvasFullWidthRatio - 0.001 ? "整屏宽" : "已恢复列宽")
     }
 
     func switcherSnapshot() -> SwitcherSnapshot? {
         guard let key = preferredKey(), let state = states[key],
               let screen = screen(for: key.screenUUID) else { return nil }
-        let ordered = state.windowIDs.compactMap(WindowStore.shared.trackedWindow(withID:))
+        let ordered = state.columns.flatMap(\.windowIDs).compactMap(WindowStore.shared.trackedWindow(withID:))
             .filter { !$0.isMinimized }
         guard let active = ordered.first(where: { $0.id == state.activeWindowID }) ?? ordered.first else { return nil }
         return SwitcherSnapshot(
@@ -172,14 +230,15 @@ final class CanvasManager {
     func recenterIfInCanvas(_ window: Window) -> Bool {
         for key in states.keys {
             guard var state = states[key],
-                  let index = state.windowIDs.firstIndex(of: window.id) else {
+                  let columnIndex = state.columns.firstIndex(where: { $0.windowIDs.contains(window.id) }) else {
                 continue
             }
-            if state.activeWindowID != window.id {
+            if state.columns[columnIndex].activeWindowID != window.id || state.activeWindowID != window.id {
+                state.columns[columnIndex].activeWindowID = window.id
                 state.activeWindowID = window.id
                 states[key] = state
                 applyLayout(key, animated: preferences.preferences.animationsEnabled)
-                onStatus("画布 \(index + 1)/\(state.windowIDs.count)")
+                onStatus("画布 \(columnIndex + 1)/\(state.columns.count)")
             }
             return true
         }
@@ -194,6 +253,15 @@ final class CanvasManager {
             handleActivation(of: change.window)
         default:
             break
+        }
+        if change.events.contains(.windowTitleChanged) {
+            refreshTabBars()
+        }
+        if !change.isSilent,
+           change.events.contains(where: {
+               $0 == .windowCreated || $0 == .windowOnScreen || $0 == .windowInCurrentSpace
+           }) {
+            addWindow(change.window)
         }
         if change.events.contains(where: {
             $0 == .windowInCurrentSpace || $0 == .windowNotInCurrentSpace
@@ -210,18 +278,55 @@ final class CanvasManager {
             && WindowServerSnapshot.isNormalLayer(window.id)
     }
 
+    private func addWindow(_ window: Window) {
+        guard !states.isEmpty, isCanvasWindow(window),
+              !states.values.contains(where: { state in
+                  state.columns.contains { $0.windowIDs.contains(window.id) }
+              }) else { return }
+        let key = currentKeys.first(where: { $0.screenUUID == window.state.screenUUID }) ?? preferredKey()
+        guard let key, var state = states[key], !state.columns.isEmpty else { return }
+        let activeIndex = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
+        let column = CanvasColumn(
+            windowIDs: [window.id],
+            activeWindowID: window.id,
+            widthRatio: WindowGeometry.canvasDefaultWidthRatio,
+            previousWidthRatio: nil
+        )
+        state.columns.insert(column, at: min(activeIndex + 1, state.columns.count))
+        state.activeWindowID = window.id
+        states[key] = state
+        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        onStatus("新窗口已入列")
+    }
+
     private func removeWindow(_ id: Int) {
         var changedKeys: [Key] = []
         for key in Array(states.keys) {
-            guard var state = states[key], let index = state.windowIDs.firstIndex(of: id) else { continue }
-            state.windowIDs.remove(at: index)
-            state.sizes.removeValue(forKey: id)
-            if state.windowIDs.isEmpty {
+            guard var state = states[key],
+                  let columnIndex = state.columns.firstIndex(where: { $0.windowIDs.contains(id) }) else { continue }
+            var column = state.columns[columnIndex]
+            guard let tabIndex = column.windowIDs.firstIndex(of: id) else { continue }
+            column.windowIDs.remove(at: tabIndex)
+            state.columns.remove(at: columnIndex)
+            if column.windowIDs.isEmpty {
+                if state.activeWindowID == id {
+                    if !state.columns.isEmpty {
+                        let next = state.columns[min(columnIndex, state.columns.count - 1)]
+                        state.activeWindowID = next.activeWindowID
+                    }
+                }
+            } else {
+                if column.activeWindowID == id {
+                    column.activeWindowID = column.windowIDs[min(tabIndex, column.windowIDs.count - 1)]
+                }
+                state.columns.insert(column, at: columnIndex)
+                if state.activeWindowID == id {
+                    state.activeWindowID = column.activeWindowID
+                }
+            }
+            if state.columns.isEmpty {
                 states.removeValue(forKey: key)
             } else {
-                if state.activeWindowID == id {
-                    state.activeWindowID = state.windowIDs[min(index, state.windowIDs.count - 1)]
-                }
                 states[key] = state
                 changedKeys.append(key)
             }
@@ -230,36 +335,101 @@ final class CanvasManager {
             applyLayout(key, animated: preferences.preferences.animationsEnabled)
         }
         reportActiveState()
+        refreshTabBars()
     }
 
     private func applyLayout(_ key: Key, animated: Bool) {
         guard let state = states[key], let geometry = geometry(for: key.screenUUID) else {
+            refreshTabBars()
             return
         }
-        let windows = state.windowIDs.compactMap(WindowStore.shared.trackedWindow(withID:))
-            .filter { !$0.isMinimized }
-        guard !windows.isEmpty else {
+        guard !state.columns.isEmpty else {
             states.removeValue(forKey: key)
             reportActiveState()
+            refreshTabBars()
             return
         }
-        let activeIndex = WindowGeometry.canvasActiveIndex(windowIDs: windows.map(\.id), activeID: state.activeWindowID)
-        let widths = windows.map { state.sizes[$0.id]?.width ?? $0.frame.width }
-        let heights = windows.map { state.sizes[$0.id]?.height ?? $0.frame.height }
-        let slots = WindowGeometry.canvasSlots(widths: widths, spacing: preferences.preferences.stacked.gap)
-        let visible = geometry.usableFrame
-        let offset = visible.x + visible.width / 2 - slots[activeIndex] - widths[activeIndex] / 2
+        let activeIndex = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
+        let gap = preferences.preferences.stacked.gap
+        let cameraX = WindowGeometry.canvasCameraX(
+            activeIndex: activeIndex,
+            current: state.cameraX,
+            columns: state.columns,
+            usableFrame: geometry.usableFrame,
+            gap: gap
+        )
+        states[key]?.cameraX = cameraX
+        let frames = WindowGeometry.canvasColumnFrames(
+            columns: state.columns,
+            usableFrame: geometry.usableFrame,
+            gap: gap,
+            cameraX: cameraX
+        )
         let screenFrames = NSScreen.screens.compactMap(ScreenGeometry.init(screen:)).map(\.screenFrame)
         let duration = animated ? WindowAnimator.shared.defaultDuration : 0
-        for (index, window) in windows.enumerated() {
-            let logical = WindowFrame(
-                x: offset + slots[index],
-                y: visible.y + (visible.height - heights[index]) / 2,
-                width: widths[index],
-                height: heights[index]
+        for (index, column) in state.columns.enumerated() {
+            let frame = WindowGeometry.parkedCanvasFrame(frames[index], in: screenFrames)
+            for windowID in column.windowIDs {
+                guard let window = WindowStore.shared.trackedWindow(withID: windowID), !window.isMinimized else { continue }
+                _ = window.moveAndResize(frame, duration: duration)
+            }
+        }
+        refreshTabBars()
+    }
+
+    private func refreshTabBars() {
+        var entries: [CanvasTabBarController.Entry] = []
+        for key in currentKeys {
+            guard let state = states[key], let geometry = geometry(for: key.screenUUID) else { continue }
+            let frames = WindowGeometry.canvasColumnFrames(
+                columns: state.columns,
+                usableFrame: geometry.usableFrame,
+                gap: preferences.preferences.stacked.gap,
+                cameraX: state.cameraX
             )
-            let frame = WindowGeometry.parkedCanvasFrame(logical, in: screenFrames)
-            _ = window.moveAndResize(frame, duration: duration)
+            for (index, column) in state.columns.enumerated() where column.isTabGroup {
+                let frame = frames[index]
+                guard frame.maxX > geometry.usableFrame.x, frame.x < geometry.usableFrame.maxX else { continue }
+                let items = column.windowIDs.compactMap { windowID -> CanvasTabBarItem? in
+                    guard let window = WindowStore.shared.trackedWindow(withID: windowID) else { return nil }
+                    return CanvasTabBarItem(
+                        id: windowID,
+                        title: window.title,
+                        isActive: windowID == column.activeWindowID
+                    )
+                }
+                guard items.count > 1 else { continue }
+                let tabFrame = WindowFrame(
+                    x: frame.x + 2,
+                    y: frame.y - WindowGeometry.canvasTabBarHeight + 1,
+                    width: max(0, frame.width - 4),
+                    height: WindowGeometry.canvasTabBarHeight - 2
+                )
+                let appKitRect = geometry.appKitFrame(from: tabFrame.cgRect)
+                entries.append(CanvasTabBarController.Entry(
+                    key: column.windowIDs.first ?? 0,
+                    items: items,
+                    frame: WindowFrame.from(appKitRect)
+                ))
+            }
+        }
+        tabBars.update(entries: entries)
+    }
+
+    private func selectTab(_ windowID: Int) {
+        for key in states.keys {
+            guard var state = states[key],
+                  let columnIndex = state.columns.firstIndex(where: { $0.windowIDs.contains(windowID) }) else {
+                continue
+            }
+            state.columns[columnIndex].activeWindowID = windowID
+            state.activeWindowID = windowID
+            states[key] = state
+            applyLayout(key, animated: preferences.preferences.animationsEnabled)
+            _ = WindowStore.shared.trackedWindow(withID: windowID)?.focus()
+            let position = (state.columns[columnIndex].windowIDs.firstIndex(of: windowID) ?? 0) + 1
+            onStatus("标签 \(position)/\(state.columns[columnIndex].windowIDs.count)")
+            return
         }
     }
 

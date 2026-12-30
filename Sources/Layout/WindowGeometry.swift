@@ -152,7 +152,23 @@ enum LayoutMode: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+struct CanvasColumn: Equatable, Sendable {
+    var windowIDs: [Int]
+    var activeWindowID: Int
+    var widthRatio: Double
+    var previousWidthRatio: Double?
+
+    var isTabGroup: Bool { windowIDs.count > 1 }
+}
+
 enum WindowGeometry {
+    static let canvasTabBarHeight = 36.0
+    static let canvasMinColumnWidth = 240.0
+    static let canvasDefaultWidthRatio = 0.5
+    static let canvasFullWidthRatio = 0.95
+    static let canvasHeightRatio = 0.95
+    static let canvasWidthPresets: [Double] = [1.0 / 3.0, 0.5, 2.0 / 3.0]
+
     static func targetFrame(for preset: LayoutPreset, in screen: ScreenGeometry) -> WindowFrame {
         let visible = screen.usableFrame
         let width = visible.width * preset.widthScale
@@ -197,6 +213,167 @@ enum WindowGeometry {
         var moved = windowIDs
         moved.swapAt(index, destination)
         return moved
+    }
+
+    static func canvasColumnWidth(ratio: Double, usableWidth: Double) -> Double {
+        let clampedRatio = min(max(ratio, 0), 1)
+        let raw = usableWidth * clampedRatio
+        let minWidth = min(canvasMinColumnWidth, usableWidth)
+        return min(max(raw, minWidth), usableWidth)
+    }
+
+    static func canvasStripWidth(columns: [CanvasColumn], usableWidth: Double, gap: Double) -> Double {
+        guard !columns.isEmpty else { return 0 }
+        let widths = columns.map { canvasColumnWidth(ratio: $0.widthRatio, usableWidth: usableWidth) }
+        return widths.reduce(0, +) + gap * Double(columns.count - 1)
+    }
+
+    static func canvasColumnFrames(
+        columns: [CanvasColumn],
+        usableFrame: WindowFrame,
+        gap: Double,
+        cameraX: Double
+    ) -> [WindowFrame] {
+        var slotX = 0.0
+        let blockHeight = usableFrame.height * canvasHeightRatio
+        let blockY = usableFrame.y + (usableFrame.height - blockHeight) / 2
+        return columns.map { column in
+            let width = canvasColumnWidth(ratio: column.widthRatio, usableWidth: usableFrame.width)
+            let topInset = column.isTabGroup ? canvasTabBarHeight : 0
+            defer { slotX += width + gap }
+            return WindowFrame(
+                x: usableFrame.x + slotX - cameraX,
+                y: blockY + topInset,
+                width: width,
+                height: max(0, blockHeight - topInset)
+            )
+        }
+    }
+
+    static func canvasCameraX(
+        activeIndex: Int,
+        current cameraX: Double,
+        columns: [CanvasColumn],
+        usableFrame: WindowFrame,
+        gap: Double
+    ) -> Double {
+        guard columns.indices.contains(activeIndex) else { return cameraX }
+        let total = canvasStripWidth(columns: columns, usableWidth: usableFrame.width, gap: gap)
+        let maxCamera = max(0, total - usableFrame.width)
+        let clamped = min(max(0, cameraX), maxCamera)
+        var slotX = 0.0
+        for index in 0..<activeIndex {
+            slotX += canvasColumnWidth(ratio: columns[index].widthRatio, usableWidth: usableFrame.width) + gap
+        }
+        let width = canvasColumnWidth(ratio: columns[activeIndex].widthRatio, usableWidth: usableFrame.width)
+        if slotX < clamped {
+            return min(max(0, slotX), maxCamera)
+        }
+        if slotX + width > clamped + usableFrame.width {
+            return min(max(0, slotX + width - usableFrame.width), maxCamera)
+        }
+        return clamped
+    }
+
+    static func canvasCycledWidthRatio(after current: Double) -> Double {
+        canvasWidthPresets.first(where: { $0 > current + 0.001 }) ?? canvasWidthPresets[0]
+    }
+
+    static func canvasToggledFullWidth(_ column: CanvasColumn) -> CanvasColumn {
+        var column = column
+        if column.widthRatio >= canvasFullWidthRatio - 0.001 {
+            column.widthRatio = column.previousWidthRatio ?? canvasDefaultWidthRatio
+            column.previousWidthRatio = nil
+        } else {
+            column.previousWidthRatio = column.widthRatio
+            column.widthRatio = canvasFullWidthRatio
+        }
+        return column
+    }
+
+    static func canvasNextTabIndex(count: Int, current: Int, offset: Int) -> Int {
+        guard count > 0 else { return 0 }
+        let next = (current + offset) % count
+        return next >= 0 ? next : next + count
+    }
+
+    static func canvasActiveColumnIndex(columns: [CanvasColumn], activeWindowID: Int) -> Int {
+        columns.firstIndex { $0.windowIDs.contains(activeWindowID) } ?? 0
+    }
+
+    static func canvasMergedOrSplit(columns: [CanvasColumn], activeWindowID: Int) -> ([CanvasColumn], Int)? {
+        guard let index = columns.firstIndex(where: { $0.windowIDs.contains(activeWindowID) }) else { return nil }
+        var columns = columns
+        var active = columns[index]
+        guard let tabIndex = active.windowIDs.firstIndex(of: activeWindowID) else { return nil }
+
+        if active.isTabGroup {
+            active.windowIDs.remove(at: tabIndex)
+            if active.activeWindowID == activeWindowID {
+                active.activeWindowID = active.windowIDs[min(tabIndex, active.windowIDs.count - 1)]
+            }
+            columns[index] = active
+            let split = CanvasColumn(
+                windowIDs: [activeWindowID],
+                activeWindowID: activeWindowID,
+                widthRatio: canvasDefaultWidthRatio,
+                previousWidthRatio: nil
+            )
+            columns.insert(split, at: index + 1)
+            return (columns, activeWindowID)
+        }
+
+        guard index + 1 < columns.count else { return nil }
+        var neighbor = columns[index + 1]
+        if neighbor.isTabGroup {
+            neighbor.windowIDs.append(activeWindowID)
+            neighbor.activeWindowID = activeWindowID
+            columns[index + 1] = neighbor
+            columns.remove(at: index)
+            return (columns, activeWindowID)
+        }
+        active.windowIDs.append(neighbor.windowIDs[0])
+        active.activeWindowID = activeWindowID
+        columns[index] = active
+        columns.remove(at: index + 1)
+        return (columns, activeWindowID)
+    }
+
+    static func canvasMovedActive(columns: [CanvasColumn], activeWindowID: Int, offset: Int) -> ([CanvasColumn], Int)? {
+        guard offset == -1 || offset == 1,
+              let index = columns.firstIndex(where: { $0.windowIDs.contains(activeWindowID) }) else { return nil }
+        var columns = columns
+        var column = columns[index]
+        guard let tabIndex = column.windowIDs.firstIndex(of: activeWindowID) else { return nil }
+
+        if column.isTabGroup {
+            column.windowIDs.remove(at: tabIndex)
+            if column.activeWindowID == activeWindowID {
+                column.activeWindowID = column.windowIDs[min(tabIndex, column.windowIDs.count - 1)]
+            }
+            let moved = CanvasColumn(
+                windowIDs: [activeWindowID],
+                activeWindowID: activeWindowID,
+                widthRatio: canvasDefaultWidthRatio,
+                previousWidthRatio: nil
+            )
+            columns[index] = column
+            columns.insert(moved, at: offset > 0 ? index + 1 : index)
+            return (columns, activeWindowID)
+        }
+
+        let neighborIndex = index + offset
+        guard columns.indices.contains(neighborIndex) else { return nil }
+        var neighbor = columns[neighborIndex]
+        if neighbor.isTabGroup {
+            neighbor.windowIDs.append(activeWindowID)
+            neighbor.activeWindowID = activeWindowID
+            columns[neighborIndex] = neighbor
+            columns.remove(at: index)
+            return (columns, activeWindowID)
+        }
+        columns.swapAt(index, neighborIndex)
+        return (columns, activeWindowID)
     }
 
     static func parkedCanvasFrame(_ frame: WindowFrame, in screens: [WindowFrame], visibleInset: Double = 5) -> WindowFrame {

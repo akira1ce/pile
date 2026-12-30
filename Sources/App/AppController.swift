@@ -333,7 +333,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 previous: { [weak self] in self?.canvasStep(reverse: true) },
                 next: { [weak self] in self?.canvasStep(reverse: false) },
                 movePrevious: { [weak self] in self?.canvasMove(reverse: true) },
-                moveNext: { [weak self] in self?.canvasMove(reverse: false) }
+                moveNext: { [weak self] in self?.canvasMove(reverse: false) },
+                tabPrevious: { [weak self] in self?.canvasTabStep(reverse: true) },
+                tabNext: { [weak self] in self?.canvasTabStep(reverse: false) },
+                toggleTabs: { [weak self] in self?.canvasToggleTabs() },
+                cycleWidth: { [weak self] in self?.canvasCycleWidth() },
+                toggleFullWidth: { [weak self] in self?.canvasToggleFullWidth() }
             )
         } else {
             hotKeys.unregisterCanvasNavigation()
@@ -515,10 +520,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func center(presetNumber: Int) {
+        guard !canvas.hasActiveState else {
+            statusMessage = "先收起画布再使用居中预设"
+            rebuildMenu()
+            return
+        }
         guard let preset = preferences.layoutPreset(number: presetNumber) else { return }
         withAdjustableWindow { focused, _, geometry in
             let frame = WindowGeometry.targetFrame(for: preset, in: geometry)
-            canvas.updateWindowFrame(frame, for: focused.id)
             let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
             let succeeded = focused.moveAndResize(frame, duration: duration)
             statusMessage = succeeded ? "窗口已居中" : "窗口未能调整"
@@ -553,6 +562,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func canvasMove(reverse: Bool) {
         guard !promptToCloseSettingsWindow() else { return }
         canvas.moveActive(reverse: reverse)
+    }
+
+    private func canvasTabStep(reverse: Bool) {
+        guard !promptToCloseSettingsWindow() else { return }
+        canvas.stepTab(reverse: reverse)
+    }
+
+    private func canvasToggleTabs() {
+        guard !promptToCloseSettingsWindow() else { return }
+        canvas.toggleTabs()
+    }
+
+    private func canvasCycleWidth() {
+        guard !promptToCloseSettingsWindow() else { return }
+        canvas.cycleWidth()
+    }
+
+    private func canvasToggleFullWidth() {
+        guard !promptToCloseSettingsWindow() else { return }
+        canvas.toggleFullWidth()
     }
 
     /// Opens the switcher on the first step and only moves its highlight after
