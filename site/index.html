@@ -40,7 +40,7 @@
       </a>
       <nav class="flex items-center gap-1 text-[13px] font-medium" aria-label="主导航">
         <a href="#features" class="nav-link hidden sm:inline-flex">功能</a>
-        <a href="#start" class="nav-link hidden sm:inline-flex">上手</a>
+        <a href="#download" class="nav-link hidden sm:inline-flex">安装</a>
         <a href="https://github.com/akira1ce/pile" target="_blank" rel="noopener" class="nav-link" aria-label="GitHub">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
@@ -153,182 +153,202 @@
       </div>
     </section>
 
-    <section class="px-5 pb-20 sm:px-8 sm:pb-28">
+    <section id="how-it-works" class="px-5 pb-4 pt-20 sm:px-8 sm:pb-6 sm:pt-28">
+      <div data-reveal-group class="mx-auto max-w-5xl">
+        <div class="max-w-2xl">
+          <p data-reveal-item class="eyebrow">工作原理</p>
+          <h2 data-reveal-item class="section-title">窗口排成一条列，而不是越切越小。</h2>
+          <p data-reveal-item class="mt-4 text-[15px] leading-7 text-muted">
+            传统分屏把同一块屏幕反复切小；pile 把当前桌面的窗口展开成一条横向列带，当前列居中，其它列停在两侧。焦点走到哪一列，列带就跟着滚到哪一列。
+          </p>
+        </div>
+
+        <div data-reveal-group class="mt-10 grid gap-3 md:grid-cols-2">
+          <article data-reveal-item class="how-card">
+            <div class="how-card-copy">
+              <h3>传统分屏</h3>
+              <p>窗口共享同一块屏幕。每多开一个，剩下的窗口就被切得更小。</p>
+            </div>
+            <div class="how-grid" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          </article>
+          <article data-reveal-item class="how-card is-active">
+            <div class="how-card-copy">
+              <h3>pile · 滚动列</h3>
+              <p>列带向屏幕两侧延伸，已有列保持宽度。当前列居中，更多窗口排到相邻位置。</p>
+            </div>
+            <div class="how-strip" aria-hidden="true">
+              <span class="how-strip-col is-edge"></span>
+              <span class="how-strip-col is-active"></span>
+              <span class="how-strip-col"></span>
+              <span class="how-strip-col is-edge"></span>
+            </div>
+          </article>
+        </div>
+
+        <div data-reveal-group class="how-notes mt-8 grid gap-4 sm:grid-cols-3">
+          <p data-reveal-item><b>⌥ ·</b> 一颗键在「全部叠放」和「滚动列」之间切换。</p>
+          <p data-reveal-item><b>⌥⌘ ←/→</b> 焦点沿列移动，当前列始终居中。</p>
+          <p data-reveal-item><b>每个桌面</b> 各自保存自己的列顺序与宽度。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="border-y border-line bg-surface/40 px-5 py-20 sm:px-8 sm:py-28">
       <div class="mx-auto max-w-5xl">
-        <div data-reveal-group class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
-            <div class="flex items-center gap-1.5 text-[12px]">
-              <kbd class="keycap">⌥</kbd>
-              <span class="text-muted">+</span>
-              <kbd class="keycap">1–5</kbd>
+        <div data-reveal-group class="max-w-2xl">
+          <p data-reveal-item class="eyebrow">核心功能</p>
+          <h2 data-reveal-item class="section-title">三个动作，管好一整屏窗口。</h2>
+          <p data-reveal-item class="mt-4 text-[15px] leading-7 text-muted">
+            pile 只做三件事：把单个窗口居中、把整个桌面排成滚动列、再把窗口切换器带到当前桌面。
+          </p>
+        </div>
+
+        <div data-reveal-group class="mt-12 flex flex-col gap-4 sm:mt-14">
+          <article data-reveal-item class="feature-story">
+            <div class="feature-copy">
+              <div class="feature-keys">
+                <kbd class="keycap">⌥</kbd><span class="text-muted">+</span><kbd class="keycap">1–5</kbd>
+              </div>
+              <h3>预设居中</h3>
+              <p>画布收起时，按屏幕比例把当前窗口居中到预设尺寸。最多五组预设可调，只动当前窗口，不影响其它窗口。</p>
             </div>
-            <h2 class="mt-5 text-[17px] font-semibold">居中窗口</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted">按屏幕比例把聚焦窗口居中到预设尺寸，最多保存五组。</p>
+            <div class="feature-media" aria-hidden="true">
+              <div class="preset-viz">
+                <span class="preset-frame preset-frame-1"><i>1</i></span>
+                <span class="preset-frame preset-frame-2"><i>2</i></span>
+                <span class="preset-frame preset-frame-3"><i>3</i></span>
+              </div>
+            </div>
           </article>
-          <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
-            <div class="flex items-center gap-1.5 text-[12px]">
-              <kbd class="keycap">⌥</kbd>
-              <span class="text-muted">+</span>
-              <kbd class="keycap">·</kbd>
+
+          <article data-reveal-item class="feature-story is-canvas">
+            <div class="feature-copy">
+              <div class="feature-keys">
+                <kbd class="keycap">⌥</kbd><span class="text-muted">+</span><kbd class="keycap">·</kbd>
+                <kbd class="keycap">⌥⌘ ←/→</kbd>
+                <kbd class="keycap">⌥ .</kbd>
+                <kbd class="keycap">⌥⇧ F</kbd>
+                <kbd class="keycap">⌥ T</kbd>
+              </div>
+              <h3>滚动列画布</h3>
+              <p>按 ⌥· 把当前桌面的窗口排成全高的横向滚动列，当前列始终居中。⌥⌘←/→ 在列间移动焦点，列带跟着焦点滚动。</p>
             </div>
-            <h2 class="mt-5 text-[17px] font-semibold">滚动列画布</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted">把当前屏幕的窗口摞成一叠，再按一次排成全高的横向滚动列：当前列居中，宽度可在 1/3、1/2、2/3 间切换，⌥⇧F 切整屏宽。</p>
+            <div class="feature-media" aria-hidden="true">
+              <div class="columns-viz">
+                <div class="columns-viz-strip">
+                  <span class="columns-viz-col col-a"><i>1/3</i></span>
+                  <span class="columns-viz-col col-b is-active"><i>1/2</i></span>
+                  <span class="columns-viz-col col-c"><i>2/3</i></span>
+                  <span class="columns-viz-col col-d"><i>1/2</i></span>
+                </div>
+              </div>
+            </div>
+            <div class="canvas-details">
+              <div class="canvas-detail">
+                <div class="feature-keys">
+                  <kbd class="keycap">⌥ .</kbd><kbd class="keycap">⌥⇧ F</kbd>
+                </div>
+                <h4>列宽与整屏宽</h4>
+                <p>列宽在 1/3、1/2、2/3 之间循环；⌥⇧F 在整屏宽（95%）与原列宽之间切换。</p>
+              </div>
+              <div class="canvas-detail">
+                <div class="feature-keys">
+                  <kbd class="keycap">⌥ T</kbd><kbd class="keycap">⌥ ↑/↓</kbd>
+                </div>
+                <h4>标签组</h4>
+                <p>与相邻列合并成标签组，窗口在同一位置重叠，只切换谁在最上层；顶部标签条可点击，⌥↑/↓ 在组内切换。</p>
+              </div>
+              <div class="canvas-detail">
+                <div class="feature-keys">
+                  <kbd class="keycap">⌥⇧ ←/→</kbd>
+                </div>
+                <h4>并入、移出与换位</h4>
+                <p>相邻列是标签组时把当前窗口并入；在组内则把当前标签移出成独立列；普通列之间交换左右位置。</p>
+              </div>
+              <div class="canvas-detail">
+                <div class="feature-keys">
+                  <kbd class="keycap">⌥ ·</kbd>
+                </div>
+                <h4>展开与收起</h4>
+                <p>再按一次 ⌥· 收起画布，所有窗口叠回居中状态；每个桌面的画布状态独立保存，切回来继续使用。</p>
+              </div>
+              <div class="canvas-detail">
+                <div class="feature-keys">
+                  <span class="canvas-detail-tag">自动</span>
+                </div>
+                <h4>新窗口入列</h4>
+                <p>「通用 → 新窗口自动入列」默认关闭；开启后新窗口自动排到当前列右侧，没有标题的窗口不会加入。</p>
+              </div>
+              <div class="canvas-detail">
+                <div class="feature-keys">
+                  <span class="canvas-detail-tag">布局</span>
+                </div>
+                <h4>可用区域 95%</h4>
+                <p>列高占可用高度的 95%，整屏宽占可用宽度的 95%，自动避开菜单栏与 Dock。</p>
+              </div>
+            </div>
           </article>
-          <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
-            <div class="flex items-center gap-1.5 text-[12px]">
-              <kbd class="keycap">⌥⌘</kbd>
-              <span class="text-muted">+</span>
-              <kbd class="keycap">←</kbd>
-              <kbd class="keycap">→</kbd>
+
+          <article data-reveal-item class="feature-story">
+            <div class="feature-copy">
+              <div class="feature-keys">
+                <kbd class="keycap">⌥</kbd><span class="text-muted">+</span><kbd class="keycap">Tab</kbd>
+              </div>
+              <h3>桌面级别的窗口切换器</h3>
+              <p>按住 ⌥ 连按 Tab，只列出当前桌面上的窗口。按窗口而不是按应用排列，画布里的列顺序会原样带入；悬停还能直接关闭或最小化。</p>
             </div>
-            <h2 class="mt-5 text-[17px] font-semibold">列与标签组</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted">⌥⌘←/→ 切换列焦点；⌥⇧←/→ 移动列、并入相邻标签组或把当前窗口移出；⌥T 合并 / 拆分标签，⌥↑/↓ 在组内切换。</p>
-          </article>
-          <article data-reveal-item class="rounded-2xl border border-line bg-surface/55 p-6">
-            <div class="flex items-center gap-1.5 text-[12px]">
-              <kbd class="keycap">⌥</kbd>
-              <span class="text-muted">+</span>
-              <kbd class="keycap">Tab</kbd>
+            <div class="feature-media" aria-hidden="true">
+              <div class="feature-switcher">
+                <span class="feature-switcher-item">
+                  <img src="assets/finder.png" alt="">
+                  <span>文件</span>
+                </span>
+                <span class="feature-switcher-item is-active">
+                  <img src="assets/music.png" alt="">
+                  <span>音乐</span>
+                </span>
+                <span class="feature-switcher-item">
+                  <img src="assets/safari.png" alt="">
+                  <span>浏览</span>
+                </span>
+                <span class="feature-switcher-item">
+                  <img src="assets/chrome.png" alt="">
+                  <span>新窗口</span>
+                </span>
+              </div>
             </div>
-            <h2 class="mt-5 text-[17px] font-semibold">切换窗口</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted">横向窗口条，直接选择目标，而不是顺序轮切。</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="features" class="px-5 pb-20 sm:px-8 sm:pb-28">
-      <div data-reveal-group class="mx-auto mb-10 max-w-5xl sm:mb-12">
-        <p data-reveal-item class="eyebrow">功能</p>
-        <h2 data-reveal-item class="section-title">该有的细节，都留在了系统里</h2>
-      </div>
-
-      <div class="mx-auto grid max-w-5xl gap-3 md:grid-cols-3">
-        <article data-reveal-item class="feature-card md:col-span-2">
-          <div>
-            <h3>窗口切换器</h3>
-            <p>按住 ⌥ 连按 Tab，Liquid Glass 窗口条从屏幕中央浮现。按窗口而不是按应用排列，每扇窗口一个图标，选哪个就是哪个。</p>
-          </div>
-          <div class="mini-switcher" aria-hidden="true">
-            <span class="mini-switcher-item">
-              <span class="mini-icon">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.2 3.6 5 3.6 8.5S14.4 18.3 12 20.5C9.6 18.3 8.4 15.5 8.4 12S9.6 5.7 12 3.5Z"/></svg>
-              </span>
-              <span>浏览</span>
-            </span>
-            <span class="mini-switcher-item is-active">
-              <span class="mini-icon">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8L19 8v12.5H6z"/><path d="M14 3.5V8h5M9 12h7M9 15.5h7"/></svg>
-              </span>
-              <span>笔记</span>
-            </span>
-            <span class="mini-switcher-item">
-              <span class="mini-icon">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5h6l1.8 2h9.2v9.5H3.5z"/><path d="M3.5 7.5V5h6l1.8 2"/></svg>
-              </span>
-              <span>文件</span>
-            </span>
-          </div>
-        </article>
-
-        <article data-reveal-item class="feature-card">
-          <div>
-            <h3>悬停操作</h3>
-            <p>鼠标经过时，左上角才出现关闭与最小化按钮。安静，也不打断键盘选择。</p>
-          </div>
-          <div class="mini-window" aria-hidden="true">
-            <div class="mini-window-bar">
-              <span class="mini-lights"><i class="mini-dot"></i><i class="mini-dot"></i><i class="mini-dot"></i></span>
-              <span class="mini-hover-actions">
-                <span class="mini-action">×</span>
-                <span class="mini-action">−</span>
-              </span>
-            </div>
-            <div class="mini-lines">
-              <span class="mini-line w-4/5"></span>
-              <span class="mini-line w-3/5"></span>
-              <span class="mini-line w-2/3"></span>
-            </div>
-          </div>
-        </article>
-
-        <article data-reveal-item class="feature-card">
-          <div>
-            <h3>多显示器与多桌面</h3>
-            <p>始终处理当前屏幕与桌面；画布状态按桌面保存，切回来继续使用。</p>
-          </div>
-          <div class="flex items-end gap-2" aria-hidden="true">
-            <span class="mini-screen"></span>
-            <span class="mini-screen is-current"></span>
-          </div>
-        </article>
-
-        <article data-reveal-item class="feature-card">
-          <div>
-            <h3>自定义修饰键</h3>
-            <p>⌥、⌃、⇧ 任选一个，所有快捷键共用。改完立即生效。</p>
-          </div>
-          <div class="flex items-center gap-2" aria-hidden="true">
-            <kbd class="keycap is-active">⌥</kbd>
-            <kbd class="keycap">⌃</kbd>
-            <kbd class="keycap">⇧</kbd>
-          </div>
-        </article>
-
-        <article data-reveal-item class="feature-card">
-          <div>
-            <h3>平滑动画</h3>
-            <p>窗口位置与尺寸统一通过三步 setFrame 平滑过渡，不喜欢动画可以一键关闭。</p>
-          </div>
-          <div class="mini-motion" aria-hidden="true">
-            <svg viewBox="0 0 180 52" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
-              <path d="M20 38c28 0 34-26 62-26h24" stroke-dasharray="3 5"/>
-              <rect x="6" y="31" width="22" height="15" rx="3"/>
-              <rect x="108" y="5" width="22" height="15" rx="3"/>
-              <circle cx="152" cy="26" r="2.5" fill="currentColor" stroke="none"/>
-            </svg>
-          </div>
-        </article>
-
-        <article data-reveal-item class="feature-card feature-card--wide md:col-span-3">
-          <div>
-            <h3>安静地待在菜单栏</h3>
-            <p>没有 Dock 图标，也不占用桌面。登录后在菜单栏待命，所有动作和设置都能从菜单完成。</p>
-          </div>
-          <div class="mini-menubar" aria-hidden="true">
-            <img src="assets/appicon-256.png" width="18" height="18" alt="" class="h-[18px] w-[18px] rounded-[4px]">
-            <span class="mini-menubar-divider"></span>
-            <span class="mini-menubar-time">登录时启动</span>
-            <span class="mini-toggle"></span>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section id="start" class="px-5 pb-24 sm:px-8 sm:pb-32">
+    <section id="download" class="border-t border-line px-5 py-20 sm:px-8 sm:py-24">
       <div data-reveal-group class="mx-auto max-w-5xl">
-        <p data-reveal-item class="eyebrow">开始使用</p>
-        <h2 data-reveal-item class="section-title">三步就能用起来</h2>
-        <ol class="mt-9 grid gap-3 sm:grid-cols-3">
-          <li data-reveal-item class="step-card">
-            <span class="step-index">01</span>
-            <h3 class="mt-4 text-[15px] font-semibold">下载并安装</h3>
-            <p class="mt-1 text-sm leading-6 text-muted">把 pile.app 拖进「应用程序」文件夹，然后打开。</p>
-          </li>
-          <li data-reveal-item class="step-card">
-            <span class="step-index">02</span>
-            <h3 class="mt-4 text-[15px] font-semibold">授予辅助功能权限</h3>
-            <p class="mt-1 text-sm leading-6 text-muted">在「系统设置 → 隐私与安全性 → 辅助功能」中勾选 pile。</p>
-          </li>
-          <li data-reveal-item class="step-card">
-            <span class="step-index">03</span>
-            <h3 class="mt-4 text-[15px] font-semibold">按下快捷键</h3>
-            <p class="mt-1 text-sm leading-6 text-muted">关闭设置窗口，用 ⌥1–5 居中、⌥· 开关滚动列画布、⌥⌘←/→ 切列、⌥Tab 切换窗口。</p>
-          </li>
-        </ol>
-        <p data-reveal-item class="mt-4 rounded-2xl border border-line bg-surface/45 px-5 py-4 text-[13px] leading-6 text-muted">
-          居中与画布操作需要有一个聚焦的标准窗口；⌥Tab 没有这个限制，桌面无聚焦窗口时也能使用。
-        </p>
+        <div class="download-panel">
+          <div class="download-copy">
+            <p data-reveal-item class="eyebrow">下载</p>
+            <h2 data-reveal-item class="section-title">下载 pile。</h2>
+            <p data-reveal-item class="mt-4 text-[15px] leading-7 text-muted">
+              一个 DMG，免费开源。适用于 macOS 26+。
+            </p>
+          </div>
+          <div class="download-action">
+            <div data-reveal-item class="flex flex-wrap items-center gap-3">
+              <a href="https://github.com/akira1ce/pile/releases/download/2.0.0/pile-2.0.0.dmg" data-download class="btn-primary">
+                下载 pile 2.0.0
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5h10"/>
+                </svg>
+              </a>
+              <a href="https://github.com/akira1ce/pile/releases" target="_blank" rel="noopener" class="btn-secondary">所有版本</a>
+            </div>
+            <p data-reveal-item class="mt-4 text-[12px] leading-5 text-muted">
+              当前构建未经过公证，首次打开可能需要右键点击 pile 并选择「打开」。使用前需要授予辅助功能权限。
+            </p>
+          </div>
+        </div>
       </div>
     </section>
   </main>
