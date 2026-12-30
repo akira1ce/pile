@@ -1,4 +1,6 @@
 export const STAGE = { width: 1200, height: 720 };
+export const MENU_BAR_HEIGHT = 28;
+export const DOCK_HEIGHT = 62;
 
 export const GAP = 12;
 export const TAB_BAR_HEIGHT = 36;
@@ -16,7 +18,7 @@ export const ALL_WINDOWS = ["files", "notes", "browse", "new"];
 
 export const WINDOW_TITLES = {
   files: "文件",
-  notes: "笔记",
+  notes: "音乐",
   browse: "浏览",
   new: "新窗口",
 };
@@ -44,8 +46,11 @@ export function columnWidth(ratio) {
  * tab groups give up the top strip to the tab bar.
  */
 export function columnLayout(columns, activeWindowId) {
-  const blockHeight = Math.round(STAGE.height * HEIGHT_RATIO);
-  const blockY = Math.round((STAGE.height - blockHeight) / 2);
+  const usableTop = MENU_BAR_HEIGHT + 8;
+  const usableBottom = STAGE.height - DOCK_HEIGHT - 6;
+  const usableHeight = usableBottom - usableTop;
+  const blockHeight = Math.round(usableHeight * HEIGHT_RATIO);
+  const blockY = Math.round(usableTop + (usableHeight - blockHeight) / 2);
   const widths = columns.map((column) => Math.round(columnWidth(column.widthRatio)));
   const slots = [];
   let cursor = 0;
@@ -79,10 +84,12 @@ export function columnLayout(columns, activeWindowId) {
 
 export function stackedFrames(sizes, active) {
   const { w, h } = sizes[active];
+  const usableTop = MENU_BAR_HEIGHT + 8;
+  const usableBottom = STAGE.height - DOCK_HEIGHT - 6;
   return Object.fromEntries(
     ALL_WINDOWS.map((id) => [id, {
       x: (STAGE.width - w) / 2,
-      y: (STAGE.height - h) / 2,
+      y: Math.round(usableTop + (usableBottom - usableTop - h) / 2),
       w,
       h,
     }])

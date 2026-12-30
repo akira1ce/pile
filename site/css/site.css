@@ -192,11 +192,9 @@ button:focus-visible {
 
 .stage-frame {
   position: relative;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 28px;
-  background: linear-gradient(180deg, var(--frame-sheen), transparent);
-  box-shadow: 0 1px 2px rgb(var(--shadow-color) / 0.05), 0 50px 110px -50px rgb(var(--shadow-color) / 0.45);
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow: 0 24px 70px -40px rgb(var(--shadow-color) / 0.35);
 }
 
 .demo-stage {
@@ -214,24 +212,9 @@ button:focus-visible {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 32%, transparent);
 }
 
-.demo-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(var(--dots) 1px, transparent 1px);
-  background-size: 26px 26px;
-  opacity: 0.55;
-  -webkit-mask-image: radial-gradient(80% 80% at 50% 45%, #000 20%, transparent 100%);
-  mask-image: radial-gradient(80% 80% at 50% 45%, #000 20%, transparent 100%);
-  pointer-events: none;
-}
-
+.demo-stage::before,
 .demo-stage::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(100% 70% at 50% -10%, var(--stage-glow), transparent 62%);
-  pointer-events: none;
+  display: none;
 }
 
 .demo-canvas {
@@ -240,8 +223,128 @@ button:focus-visible {
   top: 0;
   width: 1200px;
   height: 720px;
+  overflow: hidden;
   transform: scale(var(--stage-scale, 1));
   transform-origin: top left;
+  background: #ffffff url("../assets/wall.jpg") center / cover no-repeat;
+}
+
+@media (prefers-color-scheme: dark) {
+  .demo-canvas {
+    background: #0d0d0f url("../assets/wall.jpg") center / cover no-repeat;
+  }
+}
+
+/* Demo macOS chrome */
+
+.demo-menubar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 90;
+  display: flex;
+  height: 28px;
+  align-items: center;
+  gap: 15px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--window) 58%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  color: color-mix(in srgb, var(--window-ink) 82%, transparent);
+  font-size: 11.5px;
+  pointer-events: none;
+}
+
+.demo-menubar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--window-ink);
+  font-weight: 600;
+}
+
+.demo-menubar-brand img {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+}
+
+.demo-menubar-item { opacity: 0.78; }
+.demo-menubar-spacer { flex: 1; }
+
+.demo-menubar-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-menubar-battery {
+  position: relative;
+  width: 19px;
+  height: 9px;
+  border: 1.4px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.8;
+}
+
+.demo-menubar-battery::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  bottom: 1px;
+  width: 66%;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.demo-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 80;
+  display: flex;
+  height: 50px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--window) 42%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: 0 14px 32px -16px rgb(var(--shadow-color) / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.demo-dock-icon {
+  position: relative;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+}
+
+.demo-dock-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.demo-dock-icon.is-running::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  transform: translateX(-50%);
 }
 
 /* Mock windows */
@@ -445,7 +548,7 @@ button:focus-visible {
 .demo-browse-hero {
   height: 46%;
   border-radius: 8px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--window-ink) 12%, transparent), color-mix(in srgb, var(--window-ink) 4%, transparent));
+  background: var(--skeleton);
 }
 
 .demo-browse-row {
@@ -466,25 +569,28 @@ button:focus-visible {
   position: absolute;
   z-index: 100;
   display: flex;
-  gap: 12px;
-  padding: 26px;
+  gap: 10px;
+  padding: 18px 20px;
   border: 1px solid var(--glass-border);
-  border-radius: 28px;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
-  box-shadow: 0 24px 60px -24px rgb(var(--shadow-color) / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.28);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--window) 66%, transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow:
+    0 30px 70px -26px rgb(var(--shadow-color) / 0.5),
+    0 2px 8px rgb(var(--shadow-color) / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.42);
   opacity: 0;
   pointer-events: none;
-  transform: scale(0.96);
+  transform: scale(0.94) translateY(8px);
   transform-origin: 50% 60%;
-  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .demo-switcher.is-open {
   opacity: 1;
   pointer-events: auto;
-  transform: scale(1);
+  transform: scale(1) translateY(0);
 }
 
 .demo-switcher-highlight {
@@ -492,24 +598,29 @@ button:focus-visible {
   left: 0;
   top: 0;
   z-index: 0;
-  border-radius: 16px;
-  background: var(--selection);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid color-mix(in srgb, var(--window-ink) 8%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--window-ink) 8%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .demo-switcher-item {
   position: relative;
   z-index: 1;
   display: flex;
-  width: 132px;
-  height: 128px;
+  width: 114px;
+  height: 112px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   padding: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: 15px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -518,26 +629,29 @@ button:focus-visible {
 
 .demo-switcher-icon {
   display: grid;
-  width: 62px;
-  height: 62px;
+  width: 56px;
+  height: 56px;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: color-mix(in srgb, var(--window-ink) 6%, transparent);
-  color: var(--window-ink);
+  transition: transform 0.18s ease;
 }
 
-.demo-switcher-icon svg {
-  width: 28px;
-  height: 28px;
-  opacity: 0.7;
+.demo-switcher-item:hover .demo-switcher-icon {
+  transform: translateY(-2px);
+}
+
+.demo-switcher-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.18));
 }
 
 .demo-switcher-caption {
   color: var(--window-ink);
   font-size: 12px;
   font-weight: 500;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
 /* Key hint */
@@ -545,7 +659,7 @@ button:focus-visible {
 .demo-hud {
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: 86px;
   z-index: 120;
   transform: translateX(-50%);
   pointer-events: none;

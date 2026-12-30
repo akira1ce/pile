@@ -23,6 +23,13 @@ const ICONS = {
     </svg>`,
 };
 
+const APP_ICONS = {
+  files: "finder",
+  notes: "music",
+  browse: "safari",
+  new: "chrome",
+};
+
 const BODIES = {
   files: `
     <div class="demo-body demo-body--files">
@@ -109,6 +116,44 @@ export function buildStage(stage) {
     windows[id] = { id, el };
   });
 
+  const menuBar = document.createElement("div");
+  menuBar.className = "demo-menubar";
+  menuBar.setAttribute("aria-hidden", "true");
+  menuBar.innerHTML = `
+    <span class="demo-menubar-brand">
+      <img src="assets/appicon-256.png" alt="">
+      <b>pile</b>
+    </span>
+    <span class="demo-menubar-item">文件</span>
+    <span class="demo-menubar-item">编辑</span>
+    <span class="demo-menubar-item">窗口</span>
+    <span class="demo-menubar-item">标签</span>
+    <span class="demo-menubar-item">视图</span>
+    <span class="demo-menubar-spacer"></span>
+    <span class="demo-menubar-status">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10a12 12 0 0 1 16 0M7 13.5a7.5 7.5 0 0 1 10 0M10 17a3 3 0 0 1 4 0"/></svg>
+      <span class="demo-menubar-battery"></span>
+      <span>周三 9:41</span>
+    </span>`;
+  canvas.append(menuBar);
+
+  const dock = document.createElement("div");
+  dock.className = "demo-dock";
+  dock.setAttribute("aria-hidden", "true");
+  const dockApps = [
+    { icon: "finder", running: true },
+    { icon: "safari", running: true },
+    { icon: "chrome", running: true },
+    { icon: "music", running: true },
+    { icon: "photos", running: false },
+    { icon: "spotify", running: false },
+  ];
+  dock.innerHTML = dockApps.map((app) => `
+    <span class="demo-dock-icon${app.running ? " is-running" : ""}">
+      <img src="assets/${app.icon}.png" alt="">
+    </span>`).join("");
+  canvas.append(dock);
+
   const switcher = document.createElement("div");
   switcher.className = "demo-switcher";
   switcher.setAttribute("aria-hidden", "true");
@@ -116,7 +161,7 @@ export function buildStage(stage) {
     <div class="demo-switcher-highlight"></div>
     ${ALL_WINDOWS.map((id) => `
       <button type="button" class="demo-switcher-item" data-switcher-id="${id}" aria-label="切换到 ${WINDOW_TITLES[id]}">
-        <span class="demo-switcher-icon">${ICONS[id]}</span>
+        <span class="demo-switcher-icon"><img src="assets/${APP_ICONS[id]}.png" alt=""></span>
         <span class="demo-switcher-caption">${WINDOW_TITLES[id]}</span>
       </button>`).join("")}
   `;
