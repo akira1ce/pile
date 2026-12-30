@@ -28,8 +28,10 @@ final class FocusSwitcherController {
     private let onStatus: (String) -> Void
     var onChoose: ((Window, Bool) -> Void)?
 
+    private let model = FocusSwitcherModel(items: [], selection: 0)
     private var panel: FocusSwitcherPanel?
-    private var model: FocusSwitcherModel?
+    private var isPresented = false
+    private var refreshScheduled = false
     private var anchorWindowID: Int?
     private var presentationDisplayID: CGDirectDisplayID?
     private var pendingSteps = 0
@@ -42,13 +44,15 @@ final class FocusSwitcherController {
         subscription = WindowStore.shared.subscribe { [weak self] change in
             self?.windowsDidChange(change)
         }
+        preparePanel()
     }
 
-    var isActive: Bool { panel != nil }
+    var isActive: Bool { isPresented }
 
     /// Uses AppKit screen coordinates, matching CGEvent's unflipped location.
     func contains(_ screenPoint: CGPoint) -> Bool {
-        panel?.frame.contains(screenPoint) ?? false
+        guard isPresented, let panel else { return false }
+        return panel.frame.contains(screenPoint)
     }
 
     func begin(
@@ -68,32 +72,32 @@ final class FocusSwitcherController {
     }
 
     func advance(reverse: Bool) {
-        guard let model, !model.items.isEmpty else { return }
+        guard isPresented, !model.items.isEmpty else { return }
         model.selection = Self.wrap(model.selection + (reverse ? -1 : 1), count: model.items.count)
     }
 
     func pick(_ index: Int) {
-        guard let model, model.items.indices.contains(index) else { return }
+        guard isPresented, model.items.indices.contains(index) else { return }
         model.selection = index
         commit()
     }
 
     func close(_ index: Int) {
-        guard let model, model.items.indices.contains(index) else { return }
+        guard isPresented, model.items.indices.contains(index) else { return }
         if !model.items[index].window.close() {
             onStatus("未能关闭窗口")
         }
     }
 
     func minimize(_ index: Int) {
-        guard let model, model.items.indices.contains(index) else { return }
+        guard isPresented, model.items.indices.contains(index) else { return }
         if !model.items[index].window.minimize() {
             onStatus("未能最小化窗口")
         }
     }
 
     func commit() {
-        guard let model, model.items.indices.contains(model.selection) else {
+        guard isPresented, model.items.indices.contains(model.selection) else {
             cancel()
             return
         }
@@ -148,16 +152,28 @@ final class FocusSwitcherController {
         present(items: items, selection: selection, on: target)
     }
 
-    private func present(items: [FocusSwitcherItem], selection: Int, on screen: NSScreen) {
-        let model = FocusSwitcherModel(items: items, selection: selection)
-        self.model = model
-        presentationDisplayID = Self.displayID(of: screen)
-
+    private func preparePanel() {
+        guard panel == nil else { return }
         let panel = FocusSwitcherPanel()
-        applyLayout(to: panel, model: model, on: screen)
+        panel.contentView = FirstMouseHostingView(rootView: FocusSwitcherView(
+            model: model,
+            onPick: { [weak self] index in self?.pick(index) },
+            onClose: { [weak self] index in self?.close(index) },
+            onMinimize: { [weak self] index in self?.minimize(index) }
+        ))
+        self.panel = panel
+    }
+
+    private func present(items: [FocusSwitcherItem], selection: Int, on screen: NSScreen) {
+        preparePanel()
+        guard let panel else { return }
+        presentationDisplayID = Self.displayID(of: screen)
+        model.items = items
+        model.selection = selection
+        layoutPanel(panel, itemCount: items.count, on: screen)
         panel.alphaValue = animationsEnabled ? 0 : 1
         panel.orderFrontRegardless()
-        self.panel = panel
+        isPresented = true
 
         if animationsEnabled {
             NSAnimationContext.runAnimationGroup { context in
@@ -168,7 +184,18 @@ final class FocusSwitcherController {
     }
 
     private func windowsDidChange(_ change: WindowStore.Change) {
-        guard panel != nil, let model else { return }
+        guard isPresented, !refreshScheduled else { return }
+        refreshScheduled = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(20))
+            guard let self else { return }
+            self.refreshScheduled = false
+            self.refreshWindows()
+        }
+    }
+
+    private func refreshWindows() {
+        guard isPresented else { return }
         let selectedID = model.items.indices.contains(model.selection)
             ? model.items[model.selection].id
             : nil
@@ -181,23 +208,22 @@ final class FocusSwitcherController {
         if let selectedID, let selected = model.items.firstIndex(where: { $0.id == selectedID }) {
             model.selection = selected
         } else {
-            model.selection = min(model.selection, model.items.count - 1)
+            model.selection = min(model.selection, max(0, model.items.count - 1))
         }
         guard let panel, let displayID = presentationDisplayID,
               let screen = Self.screen(for: displayID) else { return }
-        applyLayout(to: panel, model: model, on: screen)
+        layoutPanel(panel, itemCount: model.items.count, on: screen)
     }
 
-    /// Sizes and centers the panel for the current item count, then rebuilds the
-    /// content so the new width takes effect.
-    private func applyLayout(to panel: NSPanel, model: FocusSwitcherModel, on screen: NSScreen) {
+    /// Sizes and centers the panel for the current item count without recreating its content.
+    private func layoutPanel(_ panel: NSPanel, itemCount: Int, on screen: NSScreen) {
         let itemWidth: CGFloat = 92
         let spacing: CGFloat = 10
         let horizontalPadding: CGFloat = 24
         let height: CGFloat = 108
 
-        let idealWidth = CGFloat(model.items.count) * itemWidth
-            + CGFloat(max(model.items.count - 1, 0)) * spacing
+        let idealWidth = CGFloat(itemCount) * itemWidth
+            + CGFloat(max(itemCount - 1, 0)) * spacing
             + horizontalPadding
         let width = min(idealWidth, screen.visibleFrame.width * 0.82)
 
@@ -206,23 +232,14 @@ final class FocusSwitcherController {
             x: screen.visibleFrame.midX - width / 2,
             y: screen.visibleFrame.midY - height / 2
         ))
-        panel.contentView = FirstMouseHostingView(rootView: FocusSwitcherView(
-            model: model,
-            width: width,
-            onPick: { [weak self] index in self?.pick(index) },
-            onClose: { [weak self] index in self?.close(index) },
-            onMinimize: { [weak self] index in self?.minimize(index) }
-        ))
     }
 
     private func dismiss() {
         pendingSteps = 0
         preferredOrder = nil
-        model = nil
         presentationDisplayID = nil
-        guard let panel else { return }
-        self.panel = nil
-        panel.orderOut(nil)
+        isPresented = false
+        panel?.orderOut(nil)
     }
 
     private static func item(for window: Window) -> FocusSwitcherItem {

@@ -3,7 +3,6 @@ import SwiftUI
 
 struct FocusSwitcherView: View {
     @ObservedObject var model: FocusSwitcherModel
-    let width: CGFloat
     let onPick: (Int) -> Void
     let onClose: (Int) -> Void
     let onMinimize: (Int) -> Void
@@ -32,7 +31,7 @@ struct FocusSwitcherView: View {
                 }
             }
         }
-        .frame(width: width, height: 108)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glassEffect(
             .regular,
             in: RoundedRectangle(cornerRadius: 22, style: .continuous)
