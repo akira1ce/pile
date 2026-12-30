@@ -26,7 +26,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
 
     var preferredContentSize: CGSize {
         switch self {
-        case .general: CGSize(width: 420, height: 740)
+        case .general: CGSize(width: 620, height: 760)
         case .presets: CGSize(width: 420, height: 600)
         case .about: CGSize(width: 420, height: 400)
         }
@@ -217,27 +217,89 @@ struct SettingsView: View {
             }
             .settingsGroup()
 
-            VStack(spacing: 0) {
-                shortcutRow(title: "居中窗口", keys: "\(store.preferences.modifier.symbol) + 1–\(store.preferences.presets.count)")
-                groupDivider
-                shortcutRow(title: "画布 / 收起", keys: "\(store.preferences.modifier.symbol) + ·")
-                groupDivider
-                shortcutRow(title: "切换列", keys: "⌥⌘ + ←/→")
-                groupDivider
-                shortcutRow(title: "移动 / 并入 / 移出", keys: "⌥⇧ + ←/→")
-                groupDivider
-                shortcutRow(title: "切换标签", keys: "⌥ + ↑/↓")
-                groupDivider
-                shortcutRow(title: "标签组", keys: "⌥ + T")
-                groupDivider
-                shortcutRow(title: "列宽 1/3 · 1/2 · 2/3", keys: "⌥ + .")
-                groupDivider
-                shortcutRow(title: "整屏宽 / 恢复", keys: "⌥⇧ + F")
-                groupDivider
-                shortcutRow(title: "切换窗口", keys: "\(store.preferences.modifier.symbol) + Tab")
+            VStack(alignment: .leading, spacing: 8) {
+                shortcutSectionLabel("基础")
+                VStack(spacing: 0) {
+                    shortcutRow(title: "居中窗口", keys: "\(store.preferences.modifier.symbol) + 1–\(store.preferences.presets.count)")
+                    groupDivider
+                    shortcutRow(title: "画布 / 收起", keys: "\(store.preferences.modifier.symbol) + ·")
+                    groupDivider
+                    shortcutRow(title: "切换窗口", keys: "\(store.preferences.modifier.symbol) + Tab")
+                }
+                .settingsGroup()
             }
-            .settingsGroup()
+
+            VStack(alignment: .leading, spacing: 8) {
+                shortcutSectionLabel("画布")
+                VStack(spacing: 0) {
+                    ForEach(Array(canvasShortcutRows.enumerated()), id: \.offset) { index, row in
+                        HStack(spacing: 0) {
+                            canvasShortcutCell(row[0])
+                            Rectangle()
+                                .fill(Color.primary.opacity(0.07))
+                                .frame(width: 1)
+                            canvasShortcutCell(row[1])
+                        }
+                        .frame(height: 52)
+                        if index < canvasShortcutRows.count - 1 {
+                            groupDivider
+                        }
+                    }
+                }
+                .settingsGroup()
+            }
         }
+    }
+
+    private struct CanvasShortcut {
+        let title: String
+        let subtitle: String?
+        let keys: String
+    }
+
+    private var canvasShortcutRows: [[CanvasShortcut]] {
+        [
+            [
+                CanvasShortcut(title: "切换列", subtitle: nil, keys: "⌥⌘ + ←/→"),
+                CanvasShortcut(title: "移动 / 并入 / 移出", subtitle: nil, keys: "⌥⇧ + ←/→"),
+            ],
+            [
+                CanvasShortcut(title: "切换标签", subtitle: nil, keys: "⌥ + ↑/↓"),
+                CanvasShortcut(title: "标签组", subtitle: nil, keys: "⌥ + T"),
+            ],
+            [
+                CanvasShortcut(title: "列宽", subtitle: "1/3 · 1/2 · 2/3", keys: "⌥ + ."),
+                CanvasShortcut(title: "整屏宽 / 恢复", subtitle: nil, keys: "⌥⇧ + F"),
+            ],
+        ]
+    }
+
+    private func shortcutSectionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 2)
+    }
+
+    private func canvasShortcutCell(_ shortcut: CanvasShortcut) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(shortcut.title)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                if let subtitle = shortcut.subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            keyCaps(shortcut.keys)
+                .fixedSize()
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func preferenceRow<Control: View>(

@@ -81,7 +81,7 @@ struct AppPreferences: Codable, Equatable, Sendable {
         expandMode: LayoutMode = .stacked,
         stacked: StackedModeSettings = .defaults,
         animationsEnabled: Bool = true,
-        autoAddNewWindows: Bool = true,
+        autoAddNewWindows: Bool = false,
         presets: [WindowPresetSettings]
     ) {
         self.modifier = modifier
@@ -111,7 +111,7 @@ struct AppPreferences: Codable, Equatable, Sendable {
             )
         }
         animationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .animationsEnabled) ?? true
-        autoAddNewWindows = try container.decodeIfPresent(Bool.self, forKey: .autoAddNewWindows) ?? true
+        autoAddNewWindows = try container.decodeIfPresent(Bool.self, forKey: .autoAddNewWindows) ?? false
         presets = try container.decode([WindowPresetSettings].self, forKey: .presets)
     }
 
