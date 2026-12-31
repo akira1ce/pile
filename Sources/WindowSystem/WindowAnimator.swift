@@ -17,9 +17,9 @@ import QuartzCore
 /// retargeting keeps the current velocity, so pressing a navigation key again mid-flight continues
 /// from where the window is heading instead of restarting an ease from rest.
 ///
-/// - `AXEnhancedUserInterface` is turned off once per application while its windows animate.
-/// - Each step only writes the attributes that changed, so a move doesn't resize the window, and a
-///   resize along one edge doesn't move it.
+/// Frame writes happen on `AXFrameWriter`'s per-process background queues. While a window's write
+/// is in flight, the animator keeps only the latest frame: a slow application skips intermediate
+/// frames instead of blocking the display link or other windows.
 ///
 /// Animations are keyed by window ID. A window's frame reads as the frame it's animating to, so
 /// code that reads a frame while a window animates acts on where the window is going.
@@ -57,8 +57,13 @@ final class WindowAnimator: NSObject {
         var y: WindowSpring
         var width: WindowSpring
         var height: WindowSpring
-        /// The frame most recently written to the window
-        var written: CGRect
+        /// The frame most recently handed to the writer
+        var sent: CGRect
+        /// The latest rounded frame the springs want
+        var desired: CGRect
+        var inFlight = false
+        var settling = false
+        let token: UUID
         let startedAt: TimeInterval
         var retargets: Int
 
@@ -117,6 +122,7 @@ final class WindowAnimator: NSObject {
             animation.pid = pid
             animation.target = reachable
             animation.frequency = frequency
+            animation.settling = false
             animation.x.retarget(Double(reachable.minX))
             animation.y.retarget(Double(reachable.minY))
             animation.width.retarget(Double(reachable.width))
@@ -178,7 +184,9 @@ final class WindowAnimator: NSObject {
             y: WindowSpring(value: Double(start.minY), target: Double(reachable.minY)),
             width: WindowSpring(value: Double(start.width), target: Double(reachable.width)),
             height: WindowSpring(value: Double(start.height), target: Double(reachable.height)),
-            written: start,
+            sent: start,
+            desired: start,
+            token: UUID(),
             startedAt: ProcessInfo.processInfo.systemUptime,
             retargets: 0
         )
@@ -197,17 +205,25 @@ final class WindowAnimator: NSObject {
                 duration: ProcessInfo.processInfo.systemUptime - animation.startedAt,
                 retargets: animation.retargets
             )
-            let writeStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
-            writeFinalFrame(of: animation)
-            if PerfLog.isEnabled {
-                PerfLog.shared.recordAXWrite(
-                    duration: ProcessInfo.processInfo.systemUptime - writeStart,
-                    windowID: windowID,
-                    op: "final"
-                )
+            let pid = animation.pid
+            let suppresses = animation.suppressesEnhancedUI
+            AXFrameWriter.shared.submit(
+                pid: pid,
+                element: animation.element,
+                windowID: windowID,
+                from: animation.sent,
+                to: animation.target,
+                final: true
+            ) { [weak self] _, timings in
+                for (op, duration) in timings {
+                    PerfLog.shared.recordAXWrite(duration: duration, windowID: windowID, op: op)
+                }
+                self?.release(pid: pid, suppressesEnhancedUI: suppresses)
+                self?.stopLinkIfIdle()
             }
+        } else {
+            release(pid: animation.pid, suppressesEnhancedUI: animation.suppressesEnhancedUI)
         }
-        release(animation)
         stopLinkIfIdle()
     }
 
@@ -282,58 +298,34 @@ final class WindowAnimator: NSObject {
 
     private func step(dt: Double) {
         for windowID in Array(animations.keys) {
-            guard var animation = animations[windowID] else { continue }
+            guard var animation = animations[windowID], !animation.settling else { continue }
             animation.x.step(dt: dt, frequency: animation.frequency)
             animation.y.step(dt: dt, frequency: animation.frequency)
             animation.width.step(dt: dt, frequency: animation.frequency)
             animation.height.step(dt: dt, frequency: animation.frequency)
             if animation.isSettled {
+                animation.settling = true
+                animation.desired = animation.target
+                PerfLog.shared.recordSettle(
+                    windowID: windowID,
+                    duration: ProcessInfo.processInfo.systemUptime - animation.startedAt,
+                    retargets: animation.retargets
+                )
                 animations[windowID] = animation
-                finish(windowID: windowID, snap: true)
+                pump(windowID: windowID)
                 continue
             }
 
-            let frame = CGRect(
+            // Save the advanced spring state even when the rounded frame didn't change,
+            // otherwise the spring freezes just short of its target and never settles.
+            animation.desired = CGRect(
                 x: animation.x.value.rounded(),
                 y: animation.y.value.rounded(),
                 width: max(0, animation.width.value.rounded()),
                 height: max(0, animation.height.value.rounded())
             )
-            if frame != animation.written {
-                do {
-                    if frame.size != animation.written.size {
-                        let writeStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
-                        try animation.element.setAttribute(.size, value: frame.size)
-                        if PerfLog.isEnabled {
-                            PerfLog.shared.recordAXWrite(
-                                duration: ProcessInfo.processInfo.systemUptime - writeStart,
-                                windowID: windowID,
-                                op: "size"
-                            )
-                        }
-                    }
-                    if frame.origin != animation.written.origin {
-                        let writeStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
-                        try animation.element.setAttribute(.position, value: frame.origin)
-                        if PerfLog.isEnabled {
-                            PerfLog.shared.recordAXWrite(
-                                duration: ProcessInfo.processInfo.systemUptime - writeStart,
-                                windowID: windowID,
-                                op: "position"
-                            )
-                        }
-                    }
-                    animation.written = frame
-                } catch {
-                    // Most likely the window has closed.
-                    AKDebug("hs.window: stopped animating window \(windowID): \(error.localizedDescription)")
-                    finish(windowID: windowID, snap: false)
-                    continue
-                }
-            }
-            // Save the advanced spring state even when the rounded frame didn't change,
-            // otherwise the spring freezes just short of its target and never settles.
             animations[windowID] = animation
+            pump(windowID: windowID)
         }
 
         for id in Array(steppers.keys) {
@@ -344,12 +336,59 @@ final class WindowAnimator: NSObject {
         }
     }
 
-    private func writeFinalFrame(of animation: Animation) {
-        do {
-            try animation.element.setFrameAcrossScreens(animation.target)
-        } catch {
-            AKError("Failed to set frame: \(error.localizedDescription)")
+    /// Sends the latest desired frame if the window has no write in flight.
+    private func pump(windowID: Int) {
+        guard var animation = animations[windowID], !animation.inFlight else { return }
+        let destination = animation.settling ? animation.target : animation.desired
+        if animation.settling, destination == animation.sent {
+            animations[windowID] = animation
+            completeSettled(windowID: windowID)
+            return
         }
+        guard destination != animation.sent else {
+            animations[windowID] = animation
+            return
+        }
+
+        let from = animation.sent
+        let isFinal = animation.settling
+        let token = animation.token
+        animation.inFlight = true
+        animation.sent = destination
+        animations[windowID] = animation
+
+        AXFrameWriter.shared.submit(
+            pid: animation.pid,
+            element: animation.element,
+            windowID: windowID,
+            from: from,
+            to: destination,
+            final: isFinal
+        ) { [weak self] success, timings in
+            guard let self else { return }
+            for (op, duration) in timings {
+                PerfLog.shared.recordAXWrite(duration: duration, windowID: windowID, op: op)
+            }
+            guard var current = self.animations[windowID], current.token == token else { return }
+            current.inFlight = false
+            if !success {
+                AKDebug("hs.window: stopped animating window \(windowID)")
+                self.finish(windowID: windowID, snap: false)
+                return
+            }
+            self.animations[windowID] = current
+            if isFinal, current.settling {
+                self.completeSettled(windowID: windowID)
+            } else {
+                self.pump(windowID: windowID)
+            }
+        }
+    }
+
+    private func completeSettled(windowID: Int) {
+        guard let animation = animations.removeValue(forKey: windowID) else { return }
+        release(pid: animation.pid, suppressesEnhancedUI: animation.suppressesEnhancedUI)
+        stopLinkIfIdle()
     }
 
     /// Turns off an application's `AXEnhancedUserInterface` while it has windows animating.
@@ -369,19 +408,19 @@ final class WindowAnimator: NSObject {
         return true
     }
 
-    private func release(_ animation: Animation) {
-        guard animation.suppressesEnhancedUI, let count = enhancedUISuppressions[animation.pid] else { return }
+    private func release(pid: pid_t, suppressesEnhancedUI: Bool) {
+        guard suppressesEnhancedUI, let count = enhancedUISuppressions[pid] else { return }
         if count > 1 {
-            enhancedUISuppressions[animation.pid] = count - 1
+            enhancedUISuppressions[pid] = count - 1
             return
         }
 
-        enhancedUISuppressions[animation.pid] = nil
-        let appElement = UIElement(AXUIElementCreateApplication(animation.pid))
+        enhancedUISuppressions[pid] = nil
+        let appElement = UIElement(AXUIElementCreateApplication(pid))
         do {
             try appElement.setAttribute(.enhancedUserInterface, value: true)
         } catch {
-            AKError("Failed to restore AXEnhancedUserInterface for pid \(animation.pid): \(error.localizedDescription)")
+            AKError("Failed to restore AXEnhancedUserInterface for pid \(pid): \(error.localizedDescription)")
         }
     }
 }
