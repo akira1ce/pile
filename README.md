@@ -17,9 +17,9 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 
 ## What it does
 
-- **Center** — Center the active window automatically, or resize it into one of up to five screen-relative presets.
-- **Canvas** — Expand the current desktop into full-height scrolling columns with the active column centered. Cycle column widths (1/3, 1/2, 2/3) or toggle full width, merge columns into overlapping tab groups, and move windows in or out of groups without losing the canvas. New windows can join automatically (off by default) from Settings.
-- **Window switcher** — Hold the modifier and press Tab for a compact strip of visible windows on the current desktop, including off-screen canvas windows. An expanded canvas keeps its left-to-right order in the strip; close or minimize windows directly from it.
+- **Center** — Center the active window automatically, or resize it into one of up to five screen-relative presets. In the canvas, a preset pulls the active window out of the canvas and centers it.
+- **Canvas** — Expand the current desktop into full-height scrolling columns with the active column centered. Cycle column widths (1/3, 1/2, 2/3) or toggle full width, merge columns into overlapping tab groups, and move windows in or out of groups without losing the canvas. New windows can join automatically (off by default) from Settings; collapse and expand again to collect windows that joined the desktop later.
+- **Window switcher** — Hold the modifier and press Tab for a compact strip of every visible window on the current desktop. With a canvas open, canvas windows come first in column order and non-canvas windows follow; close or minimize windows directly from it.
 - **Native behavior** — Menu bar only, configurable modifier key, multiple displays and Spaces, adjustable animations, launch at login, and in-app Sparkle updates.
 
 Every shortcut uses the same configurable modifier: **Option by default**, with Control and Shift available in Settings.
@@ -28,7 +28,7 @@ Every shortcut uses the same configurable modifier: **Option by default**, with 
 
 | Shortcut | Action |
 | --- | --- |
-| `⌥ + 1–5` | Center the active window at the matching preset size |
+| `⌥ + 1–5` | Center the active window at the matching preset size; in the canvas this detaches it from the canvas first |
 | `⌥ + ·` | Expand or collapse the current desktop as a scrolling-column canvas |
 | `⌥ + ⌘ + ← / →` | While expanded, focus the previous or next column |
 | `⌥ + ⇧ + ← / →` | While expanded, move a column, join a neighboring tab group, or move the active tab out |
