@@ -72,7 +72,16 @@ final class Window: Hashable {
 
     var currentFrame: CGRect? {
         if let target = WindowAnimator.shared.targetFrame(forWindowID: id) { return target }
-        return (try? element.attribute(.frame)) ?? state.frame
+        let readStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
+        let frame = (try? element.attribute(.frame)) ?? state.frame
+        if PerfLog.isEnabled {
+            PerfLog.shared.recordAXRead(
+                duration: ProcessInfo.processInfo.systemUptime - readStart,
+                windowID: id,
+                op: "window.frame"
+            )
+        }
+        return frame
     }
 
     /// Matches `HSWindow.moveAndResize`: use the shared animator for timed changes, otherwise

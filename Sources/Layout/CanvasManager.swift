@@ -87,7 +87,7 @@ final class CanvasManager {
         }
         states[key] = State(columns: columns, activeWindowID: focused.id, cameraX: 0)
         WindowStore.shared.startIfNeeded()
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "enter")
         reportActiveState()
         logger.info("enter space=\(key.spaceID, privacy: .public) screen=\(key.screenUUID, privacy: .public) columns=\(columns.count, privacy: .public)")
         onStatus("窗口已排成画布")
@@ -131,7 +131,7 @@ final class CanvasManager {
         guard next != current else { return }
         state.activeWindowID = state.columns[next].activeWindowID
         states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "step")
         _ = WindowStore.shared.trackedWindow(withID: state.activeWindowID)?.focus()
         onStatus("画布 \(next + 1)/\(count)")
     }
@@ -149,7 +149,7 @@ final class CanvasManager {
         state.columns = result.0
         state.activeWindowID = result.1
         states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "move")
         let position = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID) + 1
         onStatus("画布 \(position)/\(state.columns.count)")
     }
@@ -184,7 +184,7 @@ final class CanvasManager {
         state.columns = result.0
         state.activeWindowID = result.1
         states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "tabs")
         onStatus(wasGroup ? "已拆出标签" : "已合并为标签组")
     }
 
@@ -195,7 +195,7 @@ final class CanvasManager {
         state.columns[index].widthRatio = WindowGeometry.canvasCycledWidthRatio(after: state.columns[index].widthRatio)
         state.columns[index].previousWidthRatio = nil
         states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "width")
         let percent = Int((state.columns[index].widthRatio * 100).rounded())
         onStatus("列宽 \(percent)%")
     }
@@ -206,7 +206,7 @@ final class CanvasManager {
         guard state.columns.indices.contains(index) else { return }
         state.columns[index] = WindowGeometry.canvasToggledFullWidth(state.columns[index])
         states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "fullWidth")
         onStatus(state.columns[index].widthRatio >= WindowGeometry.canvasFullWidthRatio - 0.001 ? "整屏宽" : "已恢复列宽")
     }
 
@@ -241,7 +241,7 @@ final class CanvasManager {
                 if activeColumnIndex == columnIndex {
                     refreshTabBars(animated: false)
                 } else {
-                    applyLayout(key, animated: preferences.preferences.animationsEnabled)
+                    applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "focus")
                 }
                 onStatus("画布 \(columnIndex + 1)/\(state.columns.count)")
             }
@@ -303,7 +303,7 @@ final class CanvasManager {
         state.columns.insert(column, at: min(activeIndex + 1, state.columns.count))
         state.activeWindowID = window.id
         states[key] = state
-        applyLayout(key, animated: preferences.preferences.animationsEnabled)
+        applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "newWindow")
         onStatus("新窗口已入列")
     }
 
@@ -340,7 +340,7 @@ final class CanvasManager {
             }
         }
         for key in changedKeys {
-            applyLayout(key, animated: preferences.preferences.animationsEnabled)
+            applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "removeWindow")
         }
         reportActiveState()
         if changedKeys.isEmpty {
@@ -348,7 +348,7 @@ final class CanvasManager {
         }
     }
 
-    private func applyLayout(_ key: Key, animated: Bool) {
+    private func applyLayout(_ key: Key, animated: Bool, action: String = "layout") {
         guard let state = states[key], let geometry = geometry(for: key.screenUUID) else {
             refreshTabBars(animated: false)
             return
@@ -377,13 +377,32 @@ final class CanvasManager {
         )
         let screenFrames = NSScreen.screens.compactMap(ScreenGeometry.init(screen:)).map(\.screenFrame)
         let duration = animated ? WindowAnimator.shared.defaultDuration : 0
+        let layoutStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
+        var windowCount = 0
+        var moved = 0
+        var skipped = 0
         for (index, column) in state.columns.enumerated() {
             let frame = WindowGeometry.parkedCanvasFrame(frames[index], in: screenFrames)
             for windowID in column.windowIDs {
                 guard let window = WindowStore.shared.trackedWindow(withID: windowID), !window.isMinimized else { continue }
-                if window.frame.isApproximatelyEqual(to: frame, tolerance: 1) { continue }
+                windowCount += 1
+                if window.frame.isApproximatelyEqual(to: frame, tolerance: 1) {
+                    skipped += 1
+                    continue
+                }
                 _ = window.moveAndResize(frame, duration: duration)
+                moved += 1
             }
+        }
+        if PerfLog.isEnabled {
+            PerfLog.shared.recordLayout(
+                action: action,
+                columns: state.columns.count,
+                windows: windowCount,
+                moved: moved,
+                skipped: skipped,
+                duration: ProcessInfo.processInfo.systemUptime - layoutStart
+            )
         }
         refreshTabBars(animated: animated)
     }

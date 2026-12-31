@@ -160,6 +160,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func rebuildMenu() {
         guard let statusItem else { return }
+        let buildStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
+        defer {
+            if PerfLog.isEnabled {
+                PerfLog.shared.recordMenuRebuild(duration: ProcessInfo.processInfo.systemUptime - buildStart)
+            }
+        }
         let menu = NSMenu()
         if statusMessage != shortcutsEnabledMessage {
             let status = NSMenuItem(title: statusMessage, action: nil, keyEquivalent: "")

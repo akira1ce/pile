@@ -59,6 +59,8 @@ final class WindowAnimator: NSObject {
         var height: WindowSpring
         /// The frame most recently written to the window
         var written: CGRect
+        let startedAt: TimeInterval
+        var retargets: Int
 
         var isSettled: Bool {
             x.isSettled && y.isSettled && width.isSettled && height.isSettled
@@ -119,6 +121,8 @@ final class WindowAnimator: NSObject {
             animation.y.retarget(Double(reachable.minY))
             animation.width.retarget(Double(reachable.width))
             animation.height.retarget(Double(reachable.height))
+            animation.retargets += 1
+            PerfLog.shared.recordRetarget()
             animations[windowID] = animation
             startLinkIfNeeded()
             return
@@ -126,11 +130,27 @@ final class WindowAnimator: NSObject {
 
         // Read where the window really is when starting from rest: the application may not have
         // given it the last frame that was asked for (e.g. it has a minimum size).
+        let readStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
         guard let start: CGRect = try? element.attribute(.frame) else {
             throw AXError.noValue
         }
+        if PerfLog.isEnabled {
+            PerfLog.shared.recordAXRead(
+                duration: ProcessInfo.processInfo.systemUptime - readStart,
+                windowID: windowID,
+                op: "frame"
+            )
+        }
+        let settableStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
         let movable = (try? element.attributeIsSettable(.position)) ?? false
         let resizable = (try? element.attributeIsSettable(.size)) ?? false
+        if PerfLog.isEnabled {
+            PerfLog.shared.recordAXRead(
+                duration: ProcessInfo.processInfo.systemUptime - settableStart,
+                windowID: windowID,
+                op: "settable"
+            )
+        }
         guard movable || resizable else {
             throw AXError.attributeUnsupported
         }
@@ -141,7 +161,11 @@ final class WindowAnimator: NSObject {
                                size: resizable ? target.size : start.size)
         guard reachable != start else { return }
 
+        let suppressStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
         let suppresses = suppressEnhancedUI(pid: pid)
+        if PerfLog.isEnabled {
+            PerfLog.shared.recordSuppress(duration: ProcessInfo.processInfo.systemUptime - suppressStart)
+        }
         animations[windowID] = Animation(
             element: element,
             pid: pid,
@@ -154,7 +178,9 @@ final class WindowAnimator: NSObject {
             y: WindowSpring(value: Double(start.minY), target: Double(reachable.minY)),
             width: WindowSpring(value: Double(start.width), target: Double(reachable.width)),
             height: WindowSpring(value: Double(start.height), target: Double(reachable.height)),
-            written: start
+            written: start,
+            startedAt: ProcessInfo.processInfo.systemUptime,
+            retargets: 0
         )
         startLinkIfNeeded()
     }
@@ -166,7 +192,20 @@ final class WindowAnimator: NSObject {
     func finish(windowID: Int, snap: Bool) {
         guard let animation = animations.removeValue(forKey: windowID) else { return }
         if snap {
+            PerfLog.shared.recordSettle(
+                windowID: windowID,
+                duration: ProcessInfo.processInfo.systemUptime - animation.startedAt,
+                retargets: animation.retargets
+            )
+            let writeStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
             writeFinalFrame(of: animation)
+            if PerfLog.isEnabled {
+                PerfLog.shared.recordAXWrite(
+                    duration: ProcessInfo.processInfo.systemUptime - writeStart,
+                    windowID: windowID,
+                    op: "final"
+                )
+            }
         }
         release(animation)
         stopLinkIfIdle()
@@ -209,6 +248,7 @@ final class WindowAnimator: NSObject {
 
     private func stopLinkIfIdle() {
         guard animations.isEmpty, steppers.isEmpty else { return }
+        PerfLog.shared.flushIfDue(force: true)
         link?.invalidate()
         link = nil
         lastTick = nil
@@ -216,14 +256,28 @@ final class WindowAnimator: NSObject {
 
     @objc private func displayLinkFired(_ displayLink: CADisplayLink) {
         let now = displayLink.timestamp
+        let budget = displayLink.duration > 0 ? displayLink.duration : 1.0 / 60.0
         let dt: Double
         if let lastTick {
-            dt = min(max(now - lastTick, 0), 0.034)
+            let gap = max(now - lastTick, 0)
+            PerfLog.shared.recordTickGap(gap, budget: budget)
+            dt = min(gap, 0.034)
         } else {
             dt = 1.0 / 60.0
         }
         lastTick = now
+
+        let workStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
+        let animationCount = animations.count
         step(dt: dt)
+        if PerfLog.isEnabled {
+            PerfLog.shared.recordTick(
+                work: ProcessInfo.processInfo.systemUptime - workStart,
+                animations: animationCount,
+                budget: budget
+            )
+        }
+        stopLinkIfIdle()
     }
 
     private func step(dt: Double) {
@@ -245,21 +299,41 @@ final class WindowAnimator: NSObject {
                 width: max(0, animation.width.value.rounded()),
                 height: max(0, animation.height.value.rounded())
             )
-            guard frame != animation.written else { continue }
-            do {
-                if frame.size != animation.written.size {
-                    try animation.element.setAttribute(.size, value: frame.size)
+            if frame != animation.written {
+                do {
+                    if frame.size != animation.written.size {
+                        let writeStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
+                        try animation.element.setAttribute(.size, value: frame.size)
+                        if PerfLog.isEnabled {
+                            PerfLog.shared.recordAXWrite(
+                                duration: ProcessInfo.processInfo.systemUptime - writeStart,
+                                windowID: windowID,
+                                op: "size"
+                            )
+                        }
+                    }
+                    if frame.origin != animation.written.origin {
+                        let writeStart = PerfLog.isEnabled ? ProcessInfo.processInfo.systemUptime : 0
+                        try animation.element.setAttribute(.position, value: frame.origin)
+                        if PerfLog.isEnabled {
+                            PerfLog.shared.recordAXWrite(
+                                duration: ProcessInfo.processInfo.systemUptime - writeStart,
+                                windowID: windowID,
+                                op: "position"
+                            )
+                        }
+                    }
+                    animation.written = frame
+                } catch {
+                    // Most likely the window has closed.
+                    AKDebug("hs.window: stopped animating window \(windowID): \(error.localizedDescription)")
+                    finish(windowID: windowID, snap: false)
+                    continue
                 }
-                if frame.origin != animation.written.origin {
-                    try animation.element.setAttribute(.position, value: frame.origin)
-                }
-                animation.written = frame
-                animations[windowID] = animation
-            } catch {
-                // Most likely the window has closed.
-                AKDebug("hs.window: stopped animating window \(windowID): \(error.localizedDescription)")
-                finish(windowID: windowID, snap: false)
             }
+            // Save the advanced spring state even when the rounded frame didn't change,
+            // otherwise the spring freezes just short of its target and never settles.
+            animations[windowID] = animation
         }
 
         for id in Array(steppers.keys) {
@@ -268,7 +342,6 @@ final class WindowAnimator: NSObject {
                 steppers.removeValue(forKey: id)
             }
         }
-        stopLinkIfIdle()
     }
 
     private func writeFinalFrame(of animation: Animation) {
