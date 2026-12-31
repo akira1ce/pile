@@ -40,7 +40,6 @@
       </a>
       <nav class="flex items-center gap-1 text-[13px] font-medium" aria-label="主导航">
         <a href="#features" class="nav-link hidden sm:inline-flex">功能</a>
-        <a href="#download" class="nav-link hidden sm:inline-flex">安装</a>
         <a href="#support" class="nav-link hidden sm:inline-flex">支持</a>
         <a href="https://github.com/akira1ce/pile" target="_blank" rel="noopener" class="nav-link" aria-label="GitHub">
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -329,33 +328,6 @@
       </div>
     </section>
 
-    <section id="download" class="page-section px-5 sm:px-8">
-      <div data-reveal-group class="mx-auto max-w-5xl">
-        <div class="download-panel">
-          <div class="download-copy">
-            <h2 data-reveal-item class="section-title">下载 pile。</h2>
-            <p data-reveal-item class="mt-4 text-[15px] leading-7 text-muted">
-              一个 DMG，免费开源。适用于 macOS 26+。
-            </p>
-          </div>
-          <div class="download-action">
-            <div data-reveal-item class="flex flex-wrap items-center gap-3">
-              <a href="https://github.com/akira1ce/pile/releases/download/2.0.0/pile-2.0.0.dmg" data-download class="btn-primary">
-                下载 pile 2.0.0
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M8 2.5v8m0 0 3-3m-3 3-3-3M3 12.5h10"/>
-                </svg>
-              </a>
-              <a href="https://github.com/akira1ce/pile/releases" target="_blank" rel="noopener" class="btn-secondary">所有版本</a>
-            </div>
-            <p data-reveal-item class="mt-4 text-[12px] leading-5 text-muted">
-              当前构建未经过公证，首次打开可能需要右键点击 pile 并选择「打开」。使用前需要授予辅助功能权限。
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section id="support" class="page-section px-5 sm:px-8">
       <div data-reveal-group class="mx-auto max-w-5xl">
         <div class="support-panel">
@@ -379,6 +351,10 @@
               <img src="assets/support-wechat.jpg" alt="微信收款码" loading="lazy">
             </figure>
           </div>
+        </div>
+        <div data-reveal-group id="supporters" class="support-thanks" hidden>
+          <p data-reveal-item class="support-thanks-title">投喂过 MAOMAO 的朋友 🐾</p>
+          <ul class="support-thanks-list"></ul>
         </div>
       </div>
     </section>

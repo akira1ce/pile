@@ -68,15 +68,43 @@ button:focus-visible {
 /* Navigation */
 
 .site-nav {
-  background-color: var(--nav-bg);
+  background: transparent;
   border-bottom: 1px solid transparent;
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
   transition: border-color 0.35s ease;
 }
 
+.site-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--paper) 92%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 68%, transparent) 58%,
+    color-mix(in srgb, var(--paper) 30%, transparent) 84%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent);
+  transition: background 0.35s ease;
+  pointer-events: none;
+}
+
 .site-nav[data-scrolled="true"] {
-  border-bottom-color: var(--line);
+  border-bottom-color: transparent;
+}
+
+.site-nav[data-scrolled="true"]::before {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--paper) 96%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 78%, transparent) 58%,
+    color-mix(in srgb, var(--paper) 40%, transparent) 84%,
+    transparent 100%
+  );
 }
 
 .nav-link {
@@ -1605,3 +1633,40 @@ button:focus-visible {
   font-size: 12px;
   font-weight: 500;
 }
+
+
+.support-thanks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.support-thanks[hidden] { display: none; }
+
+.support-thanks-title {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.support-thanks-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.support-thanks-list li {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--window) 72%, transparent);
+  font-size: 12.5px;
+}
+
+.support-thanks-list a:hover { text-decoration: underline; }

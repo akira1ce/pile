@@ -132,7 +132,7 @@ pile is free and open source. If it makes your desktop a little tidier, you can 
   <img src="site/assets/support-wechat.jpg" width="220" alt="WeChat Pay QR code">
 </p>
 
-Feel free to leave your GitHub handle in the note so I can add you to the supporters list.
+Feel free to leave your GitHub handle in the note so I can add you to the list. Supporters are listed in the [support section](https://akira1ce.github.io/pile/#support) on the website.
 
 ## Acknowledgements
 

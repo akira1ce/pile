@@ -132,7 +132,7 @@ pile 是免费开源的。如果它让桌面清爽了一点，可以请我的猫
   <img src="site/assets/support-wechat.jpg" width="220" alt="微信收款码">
 </p>
 
-备注可以留 GitHub 昵称，方便我写进名单。
+备注可以留 GitHub 昵称，方便我写进名单。支持者名单持续更新在[官网支持区](https://akira1ce.github.io/pile/#support)。
 
 ## 鸣谢
 
