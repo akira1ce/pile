@@ -4,35 +4,32 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>pile</title>
         <item>
-            <title>2.0.0</title>
-            <pubDate>Wed, 30 Dec 2026 14:27:32 +0800</pubDate>
+            <title>2.1.0</title>
+            <pubDate>Thu, 31 Dec 2026 17:10:51 +0800</pubDate>
             <link>https://akira1ce.github.io/pile/</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/2.0.0</sparkle:fullReleaseNotesLink>
-            <sparkle:version>14</sparkle:version>
-            <sparkle:shortVersionString>2.0.0</sparkle:shortVersionString>
+            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/2.1.0</sparkle:fullReleaseNotesLink>
+            <sparkle:version>15</sparkle:version>
+            <sparkle:shortVersionString>2.1.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# pile v2.0.0
+            <description sparkle:format="markdown"><![CDATA[# pile v2.1.0
 
 ## 更新内容
 
-- **滚动列画布**：画布模式改为全高横向滚动列，列宽独立于窗口原始尺寸，默认每列半屏宽；当前列始终居中显示。
-- **列宽调整**：画面内 `⌥.` 在 1/3、1/2、2/3 列宽之间循环，`⌥⇧F` 在整屏宽（95%）和原列宽之间切换；画布外 `⌥1–5` 居中预设保持不变。
-- **标签组**：`⌥T` 把当前列与右侧相邻列合并成标签组，再按一次拆出当前标签；组内窗口在同一位置重叠，只切换最上层窗口；`⌥↑/↓` 在标签间切换，顶部显示自适应深浅色的标签条。
-- **并入与移出**：`⌥⇧←/→` 在普通列相邻标签组时把窗口并入组，在标签组内则把当前窗口移出成独立列，普通列之间交换位置。
-- **新窗口自动入列（默认关闭）**：可在「通用」设置中开启；开启后画布中新开的窗口自动排到当前列右侧，没有标题的窗口不会加入。
-- **布局细节**：列高与整屏宽都使用可用区域的 95%，并避开菜单栏与 Dock；标签条随窗口一起动画移动，切换桌面时不再残留。
-- **设置精简**：移除设置中的「展开」页，列间距固定为 10pt。
-- **切换器优化**：`⌥Tab` 窗口切换器复用面板与视图、合并窗口事件刷新，减少呼出停顿和切换桌面时的延迟。
+- **画布动画更顺滑**：窗口移动改为与显示刷新同步的临界阻尼弹簧动画，连续快速切换列时速度自然继承，不再每次重新加速。
+- **AX 写入后台化**：窗口 frame 通过按应用串行的后台队列写入，写入期间只保留最新一帧；响应慢的应用（如微信、QQ、Ghostty）不再卡住其它窗口和整体帧率。
+- **预设居中支持画布**：在画布中按 `⌥1–5` 会把当前窗口移出画布并按预设尺寸居中，其余列自动重排；画布空了会自动退出。非画布窗口行为不变。
+- **切换器列出当前桌面全部窗口**：展开画布时，`⌥Tab` 切换器会一次性列出画布窗口（按列顺序排在前面）和其余当前桌面窗口，不再延迟出现；高亮锚点跟随当前实际聚焦的窗口。
+- **性能诊断日志（可选，默认关闭）**：可通过 `defaults write com.akira1ce.pile pilePerfLogging -bool YES` 开启，在系统日志的 `com.akira1ce.pile` / `Perf` 分类中查看动画与布局耗时。
 
 ## 更新说明
 
 安装旧版本后，可在本版本发布后从菜单栏或「关于 pile」检查更新。
 ]]></description>
-            <enclosure url="https://github.com/akira1ce/pile/releases/download/2.0.0/pile-2.0.0.dmg" length="3142144" type="application/octet-stream" sparkle:edSignature="J+VUItqNfXo1lsd1RGE6MG2T9XUw5fgMPbKK/MXZ0r9WlNPmKxzLED+TpvCdtlua54a4G3OrTcijtDlnBjZKDg=="></enclosure>
+            <enclosure url="https://github.com/akira1ce/pile/releases/download/2.1.0/pile-2.1.0.dmg" length="3176448" type="application/octet-stream" sparkle:edSignature="bvR1PzdoGUx7TrafLpZJ1qdUGkSxnZlVZF7Sp+Jf3fXI+GNkoK+AK20BW2s/lqtftPEgdfwLtEvzOboaO0SdBQ=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: QbyuWthQEZnGfKnAIHQrVFm80EZfNXtvoWA0u7wHBFU1Kk1GL5SuknbkBAiAQ4c75xsvPhZxVdx8BXdahCtzCw==
-length: 2868
+edSignature: ugoiKb4KTo0KOuNzyGhIXQsnuXTINCyMBn/6Y0QySfcf2X31kUwtjD5rtMJuj5vrKDXuyLPYrG+cmfsqxyvUBA==
+length: 2564
 -->
