@@ -60,14 +60,14 @@ final class FocusSwitcherController {
         screen: NSScreen,
         animationsEnabled: Bool,
         initialStep: Int = 0,
-        overrideWindows: [Window]? = nil
+        preferredOrder: [Int]? = nil
     ) {
         guard !isActive else { return }
         self.animationsEnabled = animationsEnabled
         anchorWindowID = anchor?.id
         pendingSteps = initialStep
-        preferredOrder = overrideWindows?.map(\.id)
-        let windows = ordered(overrideWindows ?? availableWindows(), around: anchor?.id)
+        self.preferredOrder = preferredOrder
+        let windows = ordered(availableWindows(), around: anchor?.id)
         present(windows: windows, displayID: Self.displayID(of: screen))
     }
 

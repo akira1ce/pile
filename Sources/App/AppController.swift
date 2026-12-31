@@ -526,17 +526,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func center(presetNumber: Int) {
-        guard !canvas.hasActiveState else {
-            statusMessage = "先收起画布再使用居中预设"
-            rebuildMenu()
-            return
-        }
         guard let preset = preferences.layoutPreset(number: presetNumber) else { return }
         withAdjustableWindow { focused, _, geometry in
+            let detached = canvas.detachWindow(focused.id)
             let frame = WindowGeometry.targetFrame(for: preset, in: geometry)
             let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
             let succeeded = focused.moveAndResize(frame, duration: duration)
-            statusMessage = succeeded ? "窗口已居中" : "窗口未能调整"
+            statusMessage = succeeded ? (detached ? "窗口已居中并移出画布" : "窗口已居中") : "窗口未能调整"
             rebuildMenu()
         }
     }
@@ -600,12 +596,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         if let snapshot = canvas.switcherSnapshot() {
+            let focused = focusedWindow()
+            let anchor = focused.flatMap { Self.isSwitcherAnchor($0) ? $0 : nil } ?? snapshot.activeWindow
+            let screen = Self.screen(for: anchor) ?? snapshot.screen
             focusSwitcher.begin(
-                anchor: snapshot.activeWindow,
-                screen: snapshot.screen,
+                anchor: anchor,
+                screen: screen,
                 animationsEnabled: preferences.preferences.animationsEnabled,
                 initialStep: reverse ? -1 : 1,
-                overrideWindows: snapshot.orderedWindows
+                preferredOrder: snapshot.orderedWindowIDs
             )
             return
         }

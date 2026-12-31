@@ -114,4 +114,21 @@ final class CanvasLayoutTests: XCTestCase {
 
         XCTAssertNil(WindowGeometry.canvasMovedActive(columns: [column([1])], activeWindowID: 1, offset: -1))
     }
+
+    func testDetachWindowRemovesColumnOrTabAndPicksNextActive() {
+        let columns = [column([1]), column([2]), column([3])]
+        let detached = WindowGeometry.canvasDetachedWindow(columns: columns, windowID: 2)
+        XCTAssertEqual(detached?.columns.map(\.windowIDs), [[1], [3]])
+        XCTAssertEqual(detached?.activeWindowID, 3)
+
+        let group = [column([1, 2], active: 1), column([3])]
+        let fromGroup = WindowGeometry.canvasDetachedWindow(columns: group, windowID: 1)
+        XCTAssertEqual(fromGroup?.columns.map(\.windowIDs), [[2], [3]])
+        XCTAssertEqual(fromGroup?.activeWindowID, 2)
+
+        let single = WindowGeometry.canvasDetachedWindow(columns: [column([1])], windowID: 1)
+        XCTAssertEqual(single?.columns.count, 0)
+        XCTAssertNil(single?.activeWindowID)
+        XCTAssertNil(WindowGeometry.canvasDetachedWindow(columns: columns, windowID: 99))
+    }
 }

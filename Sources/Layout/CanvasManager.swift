@@ -7,7 +7,7 @@ import OSLog
 final class CanvasManager {
     struct SwitcherSnapshot {
         let screen: NSScreen
-        let orderedWindows: [Window]
+        let orderedWindowIDs: [Int]
         let activeWindow: Window
     }
 
@@ -218,9 +218,44 @@ final class CanvasManager {
         guard let active = ordered.first(where: { $0.id == state.activeWindowID }) ?? ordered.first else { return nil }
         return SwitcherSnapshot(
             screen: screen,
-            orderedWindows: ordered,
+            orderedWindowIDs: ordered.map(\.id),
             activeWindow: active
         )
+    }
+
+    /// Removes a window from the canvas without changing window focus, reflowing the remaining
+    /// columns. Returns whether the window was a canvas member.
+    @discardableResult
+    func detachWindow(_ windowID: Int) -> Bool {
+        var changedKeys: [Key] = []
+        var detached = false
+        for key in Array(states.keys) {
+            guard var state = states[key],
+                  let result = WindowGeometry.canvasDetachedWindow(columns: state.columns, windowID: windowID) else {
+                continue
+            }
+            detached = true
+            let wasActive = state.activeWindowID == windowID
+            state.columns = result.columns
+            if state.columns.isEmpty {
+                states.removeValue(forKey: key)
+            } else {
+                if wasActive {
+                    state.activeWindowID = result.activeWindowID ?? state.activeWindowID
+                }
+                states[key] = state
+                changedKeys.append(key)
+            }
+        }
+        guard detached else { return false }
+        for key in changedKeys {
+            applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "detach")
+        }
+        reportActiveState()
+        if changedKeys.isEmpty {
+            refreshTabBars(animated: false)
+        }
+        return true
     }
 
     func handleActivation(of window: Window) {

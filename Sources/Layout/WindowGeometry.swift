@@ -331,6 +331,25 @@ enum WindowGeometry {
         return (columns, activeWindowID)
     }
 
+    static func canvasDetachedWindow(columns: [CanvasColumn], windowID: Int) -> (columns: [CanvasColumn], activeWindowID: Int?)? {
+        guard let columnIndex = columns.firstIndex(where: { $0.windowIDs.contains(windowID) }) else { return nil }
+        var columns = columns
+        var column = columns[columnIndex]
+        guard let tabIndex = column.windowIDs.firstIndex(of: windowID) else { return nil }
+        column.windowIDs.remove(at: tabIndex)
+        if column.windowIDs.isEmpty {
+            columns.remove(at: columnIndex)
+            guard !columns.isEmpty else { return (columns, nil) }
+            let next = columns[min(columnIndex, columns.count - 1)]
+            return (columns, next.activeWindowID)
+        }
+        if column.activeWindowID == windowID {
+            column.activeWindowID = column.windowIDs[min(tabIndex, column.windowIDs.count - 1)]
+        }
+        columns[columnIndex] = column
+        return (columns, column.activeWindowID)
+    }
+
     static func canvasMovedActive(columns: [CanvasColumn], activeWindowID: Int, offset: Int) -> ([CanvasColumn], Int)? {
         guard offset == -1 || offset == 1,
               let index = columns.firstIndex(where: { $0.windowIDs.contains(activeWindowID) }) else { return nil }
