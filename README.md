@@ -20,6 +20,7 @@ Swift 6 · SwiftPM · AppKit + SwiftUI · macOS 26+
 - **Center** — Center the active window automatically, or resize it into one of up to five screen-relative presets. In the canvas, a preset pulls the active window out of the canvas and centers it.
 - **Canvas** — Expand the current desktop into full-height scrolling columns with the active column centered. Cycle column widths (1/3, 1/2, 2/3) or toggle full width, merge columns into overlapping tab groups, and move windows in or out of groups without losing the canvas. New windows can join automatically (off by default) from Settings; collapse and expand again to collect windows that joined the desktop later.
 - **Window switcher** — Hold the modifier and press Tab for a compact strip of every visible window on the current desktop. With a canvas open, canvas windows come first in column order and non-canvas windows follow; close or minimize windows directly from it.
+- **Action feedback** — Every shortcut and canvas action shows a small tip at the bottom of the screen with its keys and result; edge cases such as the first or last column are reported too.
 - **Native behavior** — Menu bar only, configurable modifier key, multiple displays and Spaces, adjustable animations, launch at login, and in-app Sparkle updates.
 
 Every shortcut uses the same configurable modifier: **Option by default**, with Control and Shift available in Settings.
