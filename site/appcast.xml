@@ -4,32 +4,30 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>pile</title>
         <item>
-            <title>2.1.0</title>
-            <pubDate>Thu, 31 Dec 2026 17:10:51 +0800</pubDate>
+            <title>2.2.0</title>
+            <pubDate>Thu, 31 Dec 2026 19:27:03 +0800</pubDate>
             <link>https://akira1ce.github.io/pile/</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/2.1.0</sparkle:fullReleaseNotesLink>
-            <sparkle:version>15</sparkle:version>
-            <sparkle:shortVersionString>2.1.0</sparkle:shortVersionString>
+            <sparkle:fullReleaseNotesLink>https://github.com/akira1ce/pile/releases/tag/2.2.0</sparkle:fullReleaseNotesLink>
+            <sparkle:version>16</sparkle:version>
+            <sparkle:shortVersionString>2.2.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[# pile v2.1.0
+            <description sparkle:format="markdown"><![CDATA[# pile v2.2.0
 
 ## 更新内容
 
-- **画布动画更顺滑**：窗口移动改为与显示刷新同步的临界阻尼弹簧动画，连续快速切换列时速度自然继承，不再每次重新加速。
-- **AX 写入后台化**：窗口 frame 通过按应用串行的后台队列写入，写入期间只保留最新一帧；响应慢的应用（如微信、QQ、Ghostty）不再卡住其它窗口和整体帧率。
-- **预设居中支持画布**：在画布中按 `⌥1–5` 会把当前窗口移出画布并按预设尺寸居中，其余列自动重排；画布空了会自动退出。非画布窗口行为不变。
-- **切换器列出当前桌面全部窗口**：展开画布时，`⌥Tab` 切换器会一次性列出画布窗口（按列顺序排在前面）和其余当前桌面窗口，不再延迟出现；高亮锚点跟随当前实际聚焦的窗口。
-- **性能诊断日志（可选，默认关闭）**：可通过 `defaults write com.akira1ce.pile pilePerfLogging -bool YES` 开启，在系统日志的 `com.akira1ce.pile` / `Perf` 分类中查看动画与布局耗时。
+- **操作提示**：每次快捷键或画布操作后，屏幕底部会弹出一条小号提示，显示快捷键和结果（如 `⌥ + 1` 居中到预设、`列宽 50%`、`已合并为标签组`）。连续操作原地更新，约 1.4 秒后自动消失，不抢焦点也不挡鼠标；失败和边界情况同样有提示，例如「已在最左列」「当前只有一列」「右侧没有可合并的窗口」。
+- **画布快捷键跟随修饰键设置**：在设置中把修饰键切换为 Control 或 Shift 后，画布切换列、移动列、切换标签、标签组、列宽、整屏宽等快捷键会与基础快捷键保持一致；设置页的快捷键说明同步显示当前修饰键，并把组合键拆开显示（如 `⌥ + ⇧ + ←/→`）。
+- **设置页调整**：「预设」页面略微加宽，预设列表和预览框更舒展。
 
 ## 更新说明
 
 安装旧版本后，可在本版本发布后从菜单栏或「关于 pile」检查更新。
 ]]></description>
-            <enclosure url="https://github.com/akira1ce/pile/releases/download/2.1.0/pile-2.1.0.dmg" length="3176448" type="application/octet-stream" sparkle:edSignature="bvR1PzdoGUx7TrafLpZJ1qdUGkSxnZlVZF7Sp+Jf3fXI+GNkoK+AK20BW2s/lqtftPEgdfwLtEvzOboaO0SdBQ=="></enclosure>
+            <enclosure url="https://github.com/akira1ce/pile/releases/download/2.2.0/pile-2.2.0.dmg" length="3189760" type="application/octet-stream" sparkle:edSignature="Tcu+yS5O6YyhW9yTtGAJYyZnBB16APF7BEZFHZAUFT6AL6YwPJ9IsHScmXMv/dRjMbuzvbqWF4SAcES6F5NUCw=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ugoiKb4KTo0KOuNzyGhIXQsnuXTINCyMBn/6Y0QySfcf2X31kUwtjD5rtMJuj5vrKDXuyLPYrG+cmfsqxyvUBA==
-length: 2564
+edSignature: toRR/HvJNkNc8qsxRvsCpCZjGWpEw4GgsLGKcaC2ZRm+E0Ue4QkzO05/O8aW/H+IhmyZ+K5wxYfT8NAEf0QbDg==
+length: 2369
 -->
