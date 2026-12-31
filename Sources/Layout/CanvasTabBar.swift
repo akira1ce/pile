@@ -82,18 +82,24 @@ final class CanvasTabBarController {
         let frame: WindowFrame
     }
 
-    private struct Animation {
-        let start: CGRect
-        let target: CGRect
-        let startTime: TimeInterval
-        let duration: TimeInterval
+    private struct PanelAnimation {
+        var x: WindowSpring
+        var y: WindowSpring
+        var width: WindowSpring
+        var height: WindowSpring
+        var target: CGRect
+        var frequency: Double
+
+        var isSettled: Bool {
+            x.isSettled && y.isSettled && width.isSettled && height.isSettled
+        }
     }
 
     var onSelect: ((Int) -> Void)?
     private var panels: [Int: CanvasTabBarPanel] = [:]
     private var itemsByKey: [Int: [CanvasTabBarItem]] = [:]
-    private var animations: [Int: Animation] = [:]
-    private var timer: Timer?
+    private var animations: [Int: PanelAnimation] = [:]
+    private var stepperID: UUID?
 
     func update(entries: [Entry], duration: TimeInterval = 0) {
         let keys = Set(entries.map(\.key))
@@ -102,7 +108,6 @@ final class CanvasTabBarController {
             itemsByKey.removeValue(forKey: key)
             animations.removeValue(forKey: key)
         }
-        let now = ProcessInfo.processInfo.systemUptime
         for entry in entries {
             let isNew = panels[entry.key] == nil
             let panel: CanvasTabBarPanel
@@ -120,28 +125,47 @@ final class CanvasTabBarController {
                 ))
             }
             let target = entry.frame.cgRect
-            if isNew || duration <= 0 || !panel.isVisible {
+            let frequency = WindowAnimator.springFrequency(for: duration)
+            if isNew || duration <= 0 || !panel.isVisible || frequency <= 0 {
                 animations.removeValue(forKey: entry.key)
                 panel.setFrame(target, display: true)
             } else if panel.frame != target {
-                animations[entry.key] = Animation(
-                    start: panel.frame,
-                    target: target,
-                    startTime: now,
-                    duration: duration
-                )
+                if var animation = animations[entry.key] {
+                    animation.x.retarget(Double(target.minX))
+                    animation.y.retarget(Double(target.minY))
+                    animation.width.retarget(Double(target.width))
+                    animation.height.retarget(Double(target.height))
+                    animation.target = target
+                    animation.frequency = frequency
+                    animations[entry.key] = animation
+                } else {
+                    let frame = panel.frame
+                    animations[entry.key] = PanelAnimation(
+                        x: WindowSpring(value: Double(frame.minX), target: Double(target.minX)),
+                        y: WindowSpring(value: Double(frame.minY), target: Double(target.minY)),
+                        width: WindowSpring(value: Double(frame.width), target: Double(target.width)),
+                        height: WindowSpring(value: Double(frame.height), target: Double(target.height)),
+                        target: target,
+                        frequency: frequency
+                    )
+                }
+                startStepperIfNeeded()
+            } else {
+                animations.removeValue(forKey: entry.key)
             }
             if !panel.isVisible {
                 panel.orderFrontRegardless()
             }
         }
-        stopTimerIfIdle()
+        stopStepperIfIdle()
     }
 
     func clear() {
+        if let stepperID {
+            WindowAnimator.shared.removeStepper(stepperID)
+            self.stepperID = nil
+        }
         animations.removeAll()
-        timer?.invalidate()
-        timer = nil
         for panel in panels.values {
             panel.orderOut(nil)
         }
@@ -149,49 +173,48 @@ final class CanvasTabBarController {
         itemsByKey.removeAll()
     }
 
-    private func step() {
-        let now = ProcessInfo.processInfo.systemUptime
-        var finished: [Int] = []
-        for (key, animation) in animations {
-            guard let panel = panels[key] else {
-                finished.append(key)
-                continue
+    private func startStepperIfNeeded() {
+        guard stepperID == nil else { return }
+        stepperID = WindowAnimator.shared.addStepper { [weak self] dt in
+            guard let self else { return false }
+            let active = self.step(dt: dt)
+            if !active {
+                self.stepperID = nil
             }
-            let progress = WindowAnimator.progress(
-                elapsed: now - animation.startTime,
-                duration: animation.duration
-            )
-            if progress >= 1 {
-                panel.setFrame(animation.target, display: true)
-                finished.append(key)
-            } else {
-                let frame = WindowAnimator.frame(
-                    from: animation.start,
-                    to: animation.target,
-                    progress: progress
-                )
-                panel.setFrame(frame, display: true)
-            }
+            return active
         }
-        for key in finished {
-            animations.removeValue(forKey: key)
-        }
-        stopTimerIfIdle()
     }
 
-    private func stopTimerIfIdle() {
-        if animations.isEmpty {
-            timer?.invalidate()
-            timer = nil
-            return
-        }
-        guard timer == nil else { return }
-        let timer = Timer(timeInterval: WindowAnimator.stepInterval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.step()
+    private func stopStepperIfIdle() {
+        guard animations.isEmpty, let stepperID else { return }
+        WindowAnimator.shared.removeStepper(stepperID)
+        self.stepperID = nil
+    }
+
+    private func step(dt: Double) -> Bool {
+        for key in Array(animations.keys) {
+            guard let panel = panels[key], var animation = animations[key] else {
+                animations.removeValue(forKey: key)
+                continue
+            }
+            animation.x.step(dt: dt, frequency: animation.frequency)
+            animation.y.step(dt: dt, frequency: animation.frequency)
+            animation.width.step(dt: dt, frequency: animation.frequency)
+            animation.height.step(dt: dt, frequency: animation.frequency)
+            if animation.isSettled {
+                panel.setFrame(animation.target, display: true)
+                animations.removeValue(forKey: key)
+            } else {
+                let frame = CGRect(
+                    x: animation.x.value.rounded(),
+                    y: animation.y.value.rounded(),
+                    width: max(0, animation.width.value.rounded()),
+                    height: max(0, animation.height.value.rounded())
+                )
+                panel.setFrame(frame, display: true)
+                animations[key] = animation
             }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
+        return !animations.isEmpty
     }
 }

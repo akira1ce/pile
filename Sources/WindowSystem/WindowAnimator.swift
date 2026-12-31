@@ -8,25 +8,26 @@
 
 import AppKit
 import AXSwift
+import QuartzCore
 
-/// Animates changes to other applications' window frames (#571).
+/// Animates changes to other applications' window frames.
 ///
-/// macOS has no public way to animate another process's window, so, like Hammerspoon 1, this moves
-/// the window a step at a time through the Accessibility API, from a timer. Unlike Hammerspoon 1:
-/// - The owning application's `AXEnhancedUserInterface` is turned off once for the whole animation,
-///   not around every step, which made Chromium and Electron windows redraw repeatedly.
+/// macOS has no public way to animate another process's window, so the animator moves each window
+/// through the Accessibility API from a display-link tick. Motion is a critically damped spring:
+/// retargeting keeps the current velocity, so pressing a navigation key again mid-flight continues
+/// from where the window is heading instead of restarting an ease from rest.
+///
+/// - `AXEnhancedUserInterface` is turned off once per application while its windows animate.
 /// - Each step only writes the attributes that changed, so a move doesn't resize the window, and a
 ///   resize along one edge doesn't move it.
 ///
-/// Animations are keyed by window ID. A window's frame, position and size read as the frame it's
-/// animating to, so code that reads a frame while a window animates (e.g. a hotkey pressed twice
-/// quickly) acts on where the window is going, not on where it happens to be.
+/// Animations are keyed by window ID. A window's frame reads as the frame it's animating to, so
+/// code that reads a frame while a window animates acts on where the window is going.
 @MainActor
-final class WindowAnimator {
+final class WindowAnimator: NSObject {
     static let shared = WindowAnimator()
 
-    /// The duration of frame changes that don't give one, if the configuration doesn't change it.
-    /// The same as Hammerspoon 1's.
+    /// The duration a frame change takes when the caller doesn't give one.
     static let standardDuration: TimeInterval = 0.2
 
     /// The duration, in seconds, of frame changes that don't give one. 0 doesn't animate.
@@ -38,30 +39,42 @@ final class WindowAnimator {
         }
     }
 
-    /// How often a step is taken. Each one is a round trip to the window's application, so this
-    /// doesn't follow a ProMotion display's 120Hz.
-    static let stepInterval: TimeInterval = 1.0 / 60.0
+    /// Converts a requested duration into a critically damped spring frequency.
+    nonisolated static func springFrequency(for duration: TimeInterval) -> Double {
+        guard duration > 0, duration.isFinite else { return 0 }
+        return min(60, max(6, 3.2 / duration))
+    }
 
     private struct Animation {
-        let element: UIElement
-        let pid: pid_t
-        let start: CGRect
-        let target: CGRect
-        let startTime: TimeInterval
-        let duration: TimeInterval
+        var element: UIElement
+        var pid: pid_t
+        let movable: Bool
+        let resizable: Bool
+        let suppressesEnhancedUI: Bool
+        var target: CGRect
+        var frequency: Double
+        var x: WindowSpring
+        var y: WindowSpring
+        var width: WindowSpring
+        var height: WindowSpring
         /// The frame most recently written to the window
         var written: CGRect
-        /// Whether this animation turned off its application's `AXEnhancedUserInterface`, which is
-        /// turned back on when the application's last such animation ends
-        let suppressesEnhancedUI: Bool
+
+        var isSettled: Bool {
+            x.isSettled && y.isSettled && width.isSettled && height.isSettled
+        }
     }
 
     private var animations: [Int: Animation] = [:]
+    private var steppers: [UUID: @MainActor (Double) -> Bool] = [:]
     /// The number of running animations for each application whose `AXEnhancedUserInterface` they turned off
     private var enhancedUISuppressions: [pid_t: Int] = [:]
-    private var timer: Timer?
+    private var link: CADisplayLink?
+    private var lastTick: TimeInterval?
 
-    private init() {}
+    private override init() {
+        super.init()
+    }
 
     // MARK: - Queries
 
@@ -70,9 +83,9 @@ final class WindowAnimator {
         animations[windowID]?.target
     }
 
-    /// Whether any window is animating
+    /// Whether any window or stepper is animating
     var isAnimating: Bool {
-        !animations.isEmpty
+        !animations.isEmpty || !steppers.isEmpty
     }
 
     // MARK: - Animating
@@ -83,26 +96,42 @@ final class WindowAnimator {
     ///   - pid: The process ID of the application that owns the window
     ///   - windowID: The window's ID, which must be positive
     ///   - target: The window's new frame
-    ///   - duration: How long the animation takes, in seconds
+    ///   - duration: How long the animation should roughly take, in seconds
     /// - Throws: An `AXError` if the window's frame can't be read, or it can be neither moved nor resized
     func animate(element: UIElement, pid: pid_t, windowID: Int, to target: CGRect, duration: TimeInterval) throws(AXError) {
         precondition(windowID > 0, "Only windows with an ID can be animated")
 
-        let previous = animations.removeValue(forKey: windowID)
-        // Read where the window really is, even when taking over an animation: the application
-        // may not have given it the last frame that was asked for (e.g. it has a minimum size).
-        let actual: CGRect? = try? element.attribute(.frame)
-        guard let start = actual ?? previous?.written else {
-            if let previous { release(previous) }
-            stopTimerIfIdle()
-            throw AXError.noValue
+        let frequency = Self.springFrequency(for: duration)
+
+        if let previous = animations[windowID] {
+            // Retarget the existing springs: their current position and velocity carry over, so
+            // rapid key presses stay continuous without another round trip to the application.
+            let reachable = CGRect(
+                origin: previous.movable ? target.origin : previous.target.origin,
+                size: previous.resizable ? target.size : previous.target.size
+            )
+            var animation = previous
+            animation.element = element
+            animation.pid = pid
+            animation.target = reachable
+            animation.frequency = frequency
+            animation.x.retarget(Double(reachable.minX))
+            animation.y.retarget(Double(reachable.minY))
+            animation.width.retarget(Double(reachable.width))
+            animation.height.retarget(Double(reachable.height))
+            animations[windowID] = animation
+            startLinkIfNeeded()
+            return
         }
 
+        // Read where the window really is when starting from rest: the application may not have
+        // given it the last frame that was asked for (e.g. it has a minimum size).
+        guard let start: CGRect = try? element.attribute(.frame) else {
+            throw AXError.noValue
+        }
         let movable = (try? element.attributeIsSettable(.position)) ?? false
         let resizable = (try? element.attributeIsSettable(.size)) ?? false
         guard movable || resizable else {
-            if let previous { release(previous) }
-            stopTimerIfIdle()
             throw AXError.attributeUnsupported
         }
 
@@ -110,17 +139,24 @@ final class WindowAnimator {
         // so animate only what can change.
         let reachable = CGRect(origin: movable ? target.origin : start.origin,
                                size: resizable ? target.size : start.size)
+        guard reachable != start else { return }
 
-        let suppresses = previous?.suppressesEnhancedUI ?? suppressEnhancedUI(pid: pid)
-        animations[windowID] = Animation(element: element,
-                                         pid: pid,
-                                         start: start,
-                                         target: reachable,
-                                         startTime: ProcessInfo.processInfo.systemUptime,
-                                         duration: duration,
-                                         written: start,
-                                         suppressesEnhancedUI: suppresses)
-        startTimer()
+        let suppresses = suppressEnhancedUI(pid: pid)
+        animations[windowID] = Animation(
+            element: element,
+            pid: pid,
+            movable: movable,
+            resizable: resizable,
+            suppressesEnhancedUI: suppresses,
+            target: reachable,
+            frequency: frequency,
+            x: WindowSpring(value: Double(start.minX), target: Double(reachable.minX)),
+            y: WindowSpring(value: Double(start.minY), target: Double(reachable.minY)),
+            width: WindowSpring(value: Double(start.width), target: Double(reachable.width)),
+            height: WindowSpring(value: Double(start.height), target: Double(reachable.height)),
+            written: start
+        )
+        startLinkIfNeeded()
     }
 
     /// Ends a window's animation, if it has one.
@@ -133,7 +169,7 @@ final class WindowAnimator {
             writeFinalFrame(of: animation)
         }
         release(animation)
-        stopTimerIfIdle()
+        stopLinkIfIdle()
     }
 
     /// Ends every animation, e.g. when the configuration is reloaded.
@@ -144,58 +180,72 @@ final class WindowAnimator {
         }
     }
 
-    // MARK: - Easing
+    // MARK: - Shared display-link steppers
 
-    /// How far through an animation `elapsed` seconds is, from 0 to 1, easing out like Hammerspoon 1.
-    nonisolated static func progress(elapsed: TimeInterval, duration: TimeInterval) -> Double {
-        guard duration > 0 else { return 1 }
-        let linear = min(max(elapsed / duration, 0), 1)
-        let remaining = 1 - linear
-        return 1 - remaining * remaining
+    /// Runs `stepper` on the same display-link tick as window animations. Return `false` when it
+    /// has nothing left to animate. Used by overlays (such as tab bars) that move with windows.
+    func addStepper(_ stepper: @escaping @MainActor (Double) -> Bool) -> UUID {
+        let id = UUID()
+        steppers[id] = stepper
+        startLinkIfNeeded()
+        return id
     }
 
-    /// The frame `progress` (0 to 1) of the way from `start` to `target`, rounded to whole points
-    /// so that steps too small to see aren't written.
-    nonisolated static func frame(from start: CGRect, to target: CGRect, progress: Double) -> CGRect {
-        func step(_ from: CGFloat, _ to: CGFloat) -> CGFloat {
-            (from + (to - from) * progress).rounded()
+    func removeStepper(_ id: UUID) {
+        steppers.removeValue(forKey: id)
+        stopLinkIfIdle()
+    }
+
+    // MARK: - Display link
+
+    private func startLinkIfNeeded() {
+        guard link == nil, !animations.isEmpty || !steppers.isEmpty else { return }
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        let displayLink = screen.displayLink(target: self, selector: #selector(displayLinkFired(_:)))
+        displayLink.add(to: .main, forMode: .common)
+        link = displayLink
+        lastTick = nil
+    }
+
+    private func stopLinkIfIdle() {
+        guard animations.isEmpty, steppers.isEmpty else { return }
+        link?.invalidate()
+        link = nil
+        lastTick = nil
+    }
+
+    @objc private func displayLinkFired(_ displayLink: CADisplayLink) {
+        let now = displayLink.timestamp
+        let dt: Double
+        if let lastTick {
+            dt = min(max(now - lastTick, 0), 0.034)
+        } else {
+            dt = 1.0 / 60.0
         }
-        return CGRect(x: step(start.minX, target.minX),
-                      y: step(start.minY, target.minY),
-                      width: step(start.width, target.width),
-                      height: step(start.height, target.height))
+        lastTick = now
+        step(dt: dt)
     }
 
-    // MARK: - Private
-
-    private func startTimer() {
-        guard timer == nil else { return }
-        let timer = Timer(timeInterval: Self.stepInterval, repeats: true) { _ in
-            MainActor.assumeIsolated {
-                WindowAnimator.shared.step()
-            }
-        }
-        // Common modes, so windows keep animating while a menu is open.
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-    }
-
-    private func stopTimerIfIdle() {
-        guard animations.isEmpty else { return }
-        timer?.invalidate()
-        timer = nil
-    }
-
-    private func step() {
-        let now = ProcessInfo.processInfo.systemUptime
-        for (windowID, var animation) in animations {
-            let progress = Self.progress(elapsed: now - animation.startTime, duration: animation.duration)
-            if progress >= 1 {
+    private func step(dt: Double) {
+        for windowID in Array(animations.keys) {
+            guard var animation = animations[windowID] else { continue }
+            animation.x.step(dt: dt, frequency: animation.frequency)
+            animation.y.step(dt: dt, frequency: animation.frequency)
+            animation.width.step(dt: dt, frequency: animation.frequency)
+            animation.height.step(dt: dt, frequency: animation.frequency)
+            if animation.isSettled {
+                animations[windowID] = animation
                 finish(windowID: windowID, snap: true)
                 continue
             }
 
-            let frame = Self.frame(from: animation.start, to: animation.target, progress: progress)
+            let frame = CGRect(
+                x: animation.x.value.rounded(),
+                y: animation.y.value.rounded(),
+                width: max(0, animation.width.value.rounded()),
+                height: max(0, animation.height.value.rounded())
+            )
+            guard frame != animation.written else { continue }
             do {
                 if frame.size != animation.written.size {
                     try animation.element.setAttribute(.size, value: frame.size)
@@ -211,7 +261,14 @@ final class WindowAnimator {
                 finish(windowID: windowID, snap: false)
             }
         }
-        stopTimerIfIdle()
+
+        for id in Array(steppers.keys) {
+            guard let stepper = steppers[id] else { continue }
+            if !stepper(dt) {
+                steppers.removeValue(forKey: id)
+            }
+        }
+        stopLinkIfIdle()
     }
 
     private func writeFinalFrame(of animation: Animation) {
