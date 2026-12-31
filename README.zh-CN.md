@@ -123,6 +123,17 @@ Tests/
 - 画布仅支持横向展开；列高占可用高度的 95%，整屏宽为可用宽度的 95%。部分应用会限制自身窗口尺寸，或拒绝把窗口移到屏幕外。
 - 个别应用可能拒绝 Accessibility 调整、最小化或关闭操作，pile 会保持其原状。
 
+## 支持 MAOMAO 🐱
+
+pile 是免费开源的。如果它让桌面清爽了一点，可以请我的猫 MAOMAO 吃个罐头 🐱；点个 Star、分享给朋友或提 issue 也一样开心。
+
+<p>
+  <img src="site/assets/support-alipay.jpg" width="220" alt="支付宝收款码">
+  <img src="site/assets/support-wechat.jpg" width="220" alt="微信收款码">
+</p>
+
+备注可以留 GitHub 昵称，方便我写进名单。
+
 ## 鸣谢
 
 - [Hammerspoon 2](https://github.com/Hammerspoon/hammerspoon) — pile 的窗口仓库与 Accessibility 窗口操作基于 Hammerspoon 2 的窗口核心（MIT）移植，相关文件保留来源说明与许可证副本 [docs/refactor/Hammerspoon2-LICENSE.txt](docs/refactor/Hammerspoon2-LICENSE.txt)。

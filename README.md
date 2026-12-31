@@ -123,6 +123,17 @@ Tests/
 - Canvas expansion is horizontal; columns fill 95% of the usable height and width presets use 95% for full width. Some applications constrain their own window size or refuse off-screen positions.
 - Applications that reject Accessibility resizing, minimizing, or closing remain untouched.
 
+## Support MAOMAO 🐱
+
+pile is free and open source. If it makes your desktop a little tidier, you can buy my cat MAOMAO a can of wet food 🐱 — or just star the repo, share it, or file an issue.
+
+<p>
+  <img src="site/assets/support-alipay.jpg" width="220" alt="Alipay QR code">
+  <img src="site/assets/support-wechat.jpg" width="220" alt="WeChat Pay QR code">
+</p>
+
+Feel free to leave your GitHub handle in the note so I can add you to the supporters list.
+
 ## Acknowledgements
 
 - [Hammerspoon 2](https://github.com/Hammerspoon/hammerspoon) — pile's window store and Accessibility window operations are adapted from Hammerspoon 2's window core (MIT). Ported files keep their source notes and license copy in [docs/refactor/Hammerspoon2-LICENSE.txt](docs/refactor/Hammerspoon2-LICENSE.txt).
