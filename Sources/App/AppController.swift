@@ -7,12 +7,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let hotKeys = HotKeyManager()
     private let preferences = PreferencesStore()
     private let updates = UpdateController()
+    private let actionHUD = ActionHUDController()
     private lazy var canvas = CanvasManager(
         preferences: preferences,
         onStatus: { [weak self] message in
-            guard let self else { return }
-            self.statusMessage = message
-            self.rebuildMenu()
+            self?.reportStatus(message)
         },
         onActiveChanged: { [weak self] active in
             self?.updateCanvasHotKeys(active: active)
@@ -20,9 +19,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     )
     private lazy var focusSwitcher: FocusSwitcherController = {
         let controller = FocusSwitcherController { [weak self] message in
-            guard let self else { return }
-            self.statusMessage = message
-            self.rebuildMenu()
+            self?.reportStatus(message)
         }
         controller.onChoose = { [weak self] window, needsFocus in
             guard let self else { return }
@@ -44,6 +41,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var isReady = false
     private var suppressWindowPresentation = false
     private var statusMessage = "正在检查辅助功能权限"
+    private var pendingHUDKeys: [String]?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         updates.start()
@@ -336,6 +334,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func updateCanvasHotKeys(active: Bool) {
         if active {
             _ = hotKeys.registerCanvasNavigation(
+                modifier: preferences.preferences.modifier,
                 previous: { [weak self] in self?.canvasStep(reverse: true) },
                 next: { [weak self] in self?.canvasStep(reverse: false) },
                 movePrevious: { [weak self] in self?.canvasMove(reverse: true) },
@@ -358,6 +357,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         focusMonitor?.stop()
         focusMonitor = nil
         canvas.clear()
+        actionHUD.hide()
         isReady = false
     }
 
@@ -527,13 +527,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func center(presetNumber: Int) {
         guard let preset = preferences.layoutPreset(number: presetNumber) else { return }
-        withAdjustableWindow { focused, _, geometry in
+        pendingHUDKeys = shortcutKeys([], String(presetNumber))
+        defer { pendingHUDKeys = nil }
+        withAdjustableWindow { focused, screen, geometry in
             let detached = canvas.detachWindow(focused.id)
             let frame = WindowGeometry.targetFrame(for: preset, in: geometry)
             let duration = preferences.preferences.animationsEnabled ? WindowAnimator.shared.defaultDuration : 0
             let succeeded = focused.moveAndResize(frame, duration: duration)
-            statusMessage = succeeded ? (detached ? "窗口已居中并移出画布" : "窗口已居中") : "窗口未能调整"
-            rebuildMenu()
+            reportStatus(
+                succeeded ? (detached ? "窗口已居中并移出画布" : "窗口已居中") : "窗口未能调整",
+                on: screen
+            )
         }
     }
 
@@ -546,6 +550,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             showPermissionGuide()
             return
         }
+        pendingHUDKeys = shortcutKeys([], "·")
+        defer { pendingHUDKeys = nil }
         if canvas.hasActiveState {
             canvas.collapseActive()
             return
@@ -558,31 +564,43 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func canvasStep(reverse: Bool) {
         guard !promptToCloseSettingsWindow() else { return }
+        pendingHUDKeys = shortcutKeys(["⌘"], reverse ? "←" : "→")
+        defer { pendingHUDKeys = nil }
         canvas.step(reverse: reverse)
     }
 
     private func canvasMove(reverse: Bool) {
         guard !promptToCloseSettingsWindow() else { return }
+        pendingHUDKeys = shortcutKeys(["⇧"], reverse ? "←" : "→")
+        defer { pendingHUDKeys = nil }
         canvas.moveActive(reverse: reverse)
     }
 
     private func canvasTabStep(reverse: Bool) {
         guard !promptToCloseSettingsWindow() else { return }
+        pendingHUDKeys = shortcutKeys([], reverse ? "↑" : "↓")
+        defer { pendingHUDKeys = nil }
         canvas.stepTab(reverse: reverse)
     }
 
     private func canvasToggleTabs() {
         guard !promptToCloseSettingsWindow() else { return }
+        pendingHUDKeys = shortcutKeys([], "T")
+        defer { pendingHUDKeys = nil }
         canvas.toggleTabs()
     }
 
     private func canvasCycleWidth() {
         guard !promptToCloseSettingsWindow() else { return }
+        pendingHUDKeys = shortcutKeys([], ".")
+        defer { pendingHUDKeys = nil }
         canvas.cycleWidth()
     }
 
     private func canvasToggleFullWidth() {
         guard !promptToCloseSettingsWindow() else { return }
+        pendingHUDKeys = shortcutKeys(["⇧"], "F")
+        defer { pendingHUDKeys = nil }
         canvas.toggleFullWidth()
     }
 
@@ -595,6 +613,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             focusSwitcher.advance(reverse: reverse)
             return
         }
+        pendingHUDKeys = shortcutKeys([], "Tab")
+        defer { pendingHUDKeys = nil }
         if let snapshot = canvas.switcherSnapshot() {
             let focused = focusedWindow()
             let anchor = focused.flatMap { Self.isSwitcherAnchor($0) ? $0 : nil } ?? snapshot.activeWindow
@@ -645,6 +665,33 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return NSScreen.screens.first { $0.frame.contains(location) }
     }
 
+    /// Updates the menu status and shows the shortcut tip, pairing the message with
+    /// the keys of the action currently being handled (if any).
+    private func reportStatus(_ message: String, on screen: NSScreen? = nil) {
+        statusMessage = message
+        rebuildMenu()
+        let keys = pendingHUDKeys ?? []
+        pendingHUDKeys = nil
+        actionHUD.show(
+            keys: keys,
+            message: message,
+            on: screen ?? hudScreen(),
+            animationsEnabled: preferences.preferences.animationsEnabled
+        )
+    }
+
+    private func hudScreen() -> NSScreen? {
+        if let focused = focusedWindow(), let screen = Self.screen(for: focused) {
+            return screen
+        }
+        return Self.screenUnderMouse() ?? NSScreen.main
+    }
+
+    private func shortcutKeys(_ extra: [String] = [], _ key: String) -> [String] {
+        let modifier = preferences.preferences.modifier.symbol
+        return [modifier] + extra.filter { $0 != modifier } + [key]
+    }
+
     /// Runs `body` with the focused window and its screen once permission and
     /// window checks pass, reporting through the status item when they don't.
     private func withAdjustableWindow(
@@ -666,8 +713,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
               !focused.isMinimized,
               let screen = Self.screen(for: focused),
               let geometry = ScreenGeometry(screen: screen) else {
-            statusMessage = "当前没有可调整的窗口"
-            rebuildMenu()
+            reportStatus("当前没有可调整的窗口")
             return
         }
         body(focused, screen, geometry)

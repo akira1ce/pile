@@ -27,7 +27,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
     var preferredContentSize: CGSize {
         switch self {
         case .general: CGSize(width: 620, height: 760)
-        case .presets: CGSize(width: 420, height: 600)
+        case .presets: CGSize(width: 480, height: 600)
         case .about: CGSize(width: 420, height: 400)
         }
     }
@@ -258,18 +258,22 @@ struct SettingsView: View {
     }
 
     private var canvasShortcutRows: [[CanvasShortcut]] {
-        [
+        let modifier = store.preferences.modifier.symbol
+        func combo(_ extra: [String], _ key: String) -> String {
+            ([modifier] + extra.filter { $0 != modifier } + [key]).joined(separator: " + ")
+        }
+        return [
             [
-                CanvasShortcut(title: "切换列", subtitle: nil, keys: "⌥⌘ + ←/→"),
-                CanvasShortcut(title: "移动 / 并入 / 移出", subtitle: nil, keys: "⌥⇧ + ←/→"),
+                CanvasShortcut(title: "切换列", subtitle: nil, keys: combo(["⌘"], "←/→")),
+                CanvasShortcut(title: "移动 / 并入 / 移出", subtitle: nil, keys: combo(["⇧"], "←/→")),
             ],
             [
-                CanvasShortcut(title: "切换标签", subtitle: nil, keys: "⌥ + ↑/↓"),
-                CanvasShortcut(title: "标签组", subtitle: nil, keys: "⌥ + T"),
+                CanvasShortcut(title: "切换标签", subtitle: nil, keys: combo([], "↑/↓")),
+                CanvasShortcut(title: "标签组", subtitle: nil, keys: combo([], "T")),
             ],
             [
-                CanvasShortcut(title: "列宽", subtitle: "1/3 · 1/2 · 2/3", keys: "⌥ + ."),
-                CanvasShortcut(title: "整屏宽 / 恢复", subtitle: nil, keys: "⌥⇧ + F"),
+                CanvasShortcut(title: "列宽", subtitle: "1/3 · 1/2 · 2/3", keys: combo([], ".")),
+                CanvasShortcut(title: "整屏宽 / 恢复", subtitle: nil, keys: combo(["⇧"], "F")),
             ],
         ]
     }

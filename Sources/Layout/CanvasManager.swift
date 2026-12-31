@@ -125,10 +125,16 @@ final class CanvasManager {
             return
         }
         let count = state.columns.count
-        guard count > 1 else { return }
+        guard count > 1 else {
+            onStatus("当前只有一列")
+            return
+        }
         let current = WindowGeometry.canvasActiveColumnIndex(columns: state.columns, activeWindowID: state.activeWindowID)
         let next = min(max(current + (reverse ? -1 : 1), 0), count - 1)
-        guard next != current else { return }
+        guard next != current else {
+            onStatus(reverse ? "已在最左列" : "已在最右列")
+            return
+        }
         state.activeWindowID = state.columns[next].activeWindowID
         states[key] = state
         applyLayout(key, animated: preferences.preferences.animationsEnabled, action: "step")

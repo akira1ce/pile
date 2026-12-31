@@ -71,6 +71,7 @@ final class HotKeyManager {
 
     @discardableResult
     func registerCanvasNavigation(
+        modifier: HotKeyModifier,
         previous: @escaping @MainActor @Sendable () -> Void,
         next: @escaping @MainActor @Sendable () -> Void,
         movePrevious: @escaping @MainActor @Sendable () -> Void,
@@ -83,58 +84,59 @@ final class HotKeyManager {
     ) -> Bool {
         unregisterCanvasNavigation()
         guard installEventHandler() else { return false }
+        let base = modifierFlags(for: modifier)
         guard registerFixed(
             keyCode: UInt32(kVK_LeftArrow),
             identifier: Self.canvasPreviousIdentifier,
-            flags: UInt32(optionKey | cmdKey),
+            flags: base | UInt32(cmdKey),
             handler: previous
         ),
         registerFixed(
             keyCode: UInt32(kVK_RightArrow),
             identifier: Self.canvasNextIdentifier,
-            flags: UInt32(optionKey | cmdKey),
+            flags: base | UInt32(cmdKey),
             handler: next
         ),
         registerFixed(
             keyCode: UInt32(kVK_LeftArrow),
             identifier: Self.canvasMovePreviousIdentifier,
-            flags: UInt32(optionKey | shiftKey),
+            flags: base | UInt32(shiftKey),
             handler: movePrevious
         ),
         registerFixed(
             keyCode: UInt32(kVK_RightArrow),
             identifier: Self.canvasMoveNextIdentifier,
-            flags: UInt32(optionKey | shiftKey),
+            flags: base | UInt32(shiftKey),
             handler: moveNext
         ),
         registerFixed(
             keyCode: UInt32(kVK_UpArrow),
             identifier: Self.canvasTabPreviousIdentifier,
-            flags: UInt32(optionKey),
+            flags: base,
             handler: tabPrevious
         ),
         registerFixed(
             keyCode: UInt32(kVK_DownArrow),
             identifier: Self.canvasTabNextIdentifier,
-            flags: UInt32(optionKey),
+            flags: base,
             handler: tabNext
         ),
         registerFixed(
             keyCode: UInt32(kVK_ANSI_T),
             identifier: Self.canvasToggleTabsIdentifier,
-            flags: UInt32(optionKey),
+            flags: base,
             handler: toggleTabs
         ),
         registerFixed(
             keyCode: UInt32(kVK_ANSI_Period),
             identifier: Self.canvasCycleWidthIdentifier,
-            flags: UInt32(optionKey),
+            flags: base,
             handler: cycleWidth
         ),
         registerFixed(
             keyCode: UInt32(kVK_ANSI_F),
             identifier: Self.canvasFullWidthIdentifier,
-            flags: UInt32(optionKey | shiftKey),
+            flags: base | UInt32(shiftKey),
             handler: toggleFullWidth
         ) else {
             unregisterCanvasNavigation()
