@@ -126,7 +126,9 @@ Tests/
 
 ## Support MAOMAO 🐱
 
-pile is free and open source. If it makes your desktop a little tidier, you can buy my cat MAOMAO a can of wet food 🐱 — or just star the repo, share it, or file an issue.
+pile is free and open source. If it makes your desktop a little tidier, you can buy my cat MAOMAO a can of wet food 🐱.
+
+Or just star the repo, share it, or file an issue.
 
 <p>
   <img src="site/assets/support-alipay.jpg" width="220" alt="Alipay QR code">

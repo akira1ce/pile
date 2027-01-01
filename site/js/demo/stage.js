@@ -158,12 +158,19 @@ export function buildStage(stage) {
   switcher.className = "demo-switcher";
   switcher.setAttribute("aria-hidden", "true");
   switcher.innerHTML = `
-    <div class="demo-switcher-highlight"></div>
     ${ALL_WINDOWS.map((id) => `
-      <button type="button" class="demo-switcher-item" data-switcher-id="${id}" aria-label="切换到 ${WINDOW_TITLES[id]}">
+      <div class="demo-switcher-item" role="button" data-switcher-id="${id}" aria-label="切换到 ${WINDOW_TITLES[id]}">
+        <span class="demo-switcher-actions">
+          <button type="button" class="demo-switcher-action demo-switcher-action--close" data-switcher-action="close" aria-label="关闭窗口" title="关闭窗口">
+            <svg viewBox="0 0 10 10" width="6" height="6" aria-hidden="true"><path d="M2 2l6 6M8 2L2 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="demo-switcher-action demo-switcher-action--minimize" data-switcher-action="minimize" aria-label="最小化窗口" title="最小化窗口">
+            <svg viewBox="0 0 10 10" width="6" height="6" aria-hidden="true"><path d="M2 5h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+        </span>
         <span class="demo-switcher-icon"><img src="assets/${APP_ICONS[id]}.png" alt=""></span>
         <span class="demo-switcher-caption">${WINDOW_TITLES[id]}</span>
-      </button>`).join("")}
+      </div>`).join("")}
   `;
   canvas.append(switcher);
 
@@ -182,15 +189,12 @@ export function buildStage(stage) {
   `;
   canvas.append(hud);
 
-  const highlight = switcher.querySelector(".demo-switcher-highlight");
-
   return {
     stage,
     canvas,
     windows,
     switcher,
     switcherItems: Array.from(switcher.querySelectorAll(".demo-switcher-item")),
-    highlight,
     hud,
     hudInner: hud.querySelector(".demo-hud-inner"),
     hudKeys: hud.querySelector(".demo-keys"),
@@ -203,12 +207,10 @@ export function setSwitcherOpen(view, open) {
   view.switcher.setAttribute("aria-hidden", String(!open));
 }
 
-export function placeSwitcherHighlight(view, id) {
-  const item = view.switcher.querySelector(`[data-switcher-id="${id}"]`);
-  if (!item) return;
-  view.highlight.style.width = `${item.offsetWidth}px`;
-  view.highlight.style.height = `${item.offsetHeight}px`;
-  view.highlight.style.transform = `translate(${item.offsetLeft}px, ${item.offsetTop}px)`;
+export function setSwitcherSelection(view, id) {
+  view.switcherItems.forEach((item) => {
+    item.classList.toggle("is-selected", item.dataset.switcherId === id);
+  });
 }
 
 export function fitStage(stage) {

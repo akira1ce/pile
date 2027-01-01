@@ -82,16 +82,18 @@ export function columnLayout(columns, activeWindowId) {
   });
 }
 
-export function stackedFrames(sizes, active) {
-  const { w, h } = sizes[active];
+export function centeredFrame({ w, h }) {
   const usableTop = MENU_BAR_HEIGHT + 8;
   const usableBottom = STAGE.height - DOCK_HEIGHT - 6;
-  return Object.fromEntries(
-    ALL_WINDOWS.map((id) => [id, {
-      x: (STAGE.width - w) / 2,
-      y: Math.round(usableTop + (usableBottom - usableTop - h) / 2),
-      w,
-      h,
-    }])
-  );
+  return {
+    x: (STAGE.width - w) / 2,
+    y: Math.round(usableTop + (usableBottom - usableTop - h) / 2),
+    w,
+    h,
+  };
+}
+
+export function stackedFrames(sizes, active) {
+  const frame = centeredFrame(sizes[active]);
+  return Object.fromEntries(ALL_WINDOWS.map((id) => [id, { ...frame }]));
 }

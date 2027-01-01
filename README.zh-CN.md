@@ -126,7 +126,9 @@ Tests/
 
 ## 支持 MAOMAO 🐱
 
-pile 是免费开源的。如果它让桌面清爽了一点，可以请我的猫 MAOMAO 吃个罐头 🐱；点个 Star、分享给朋友或提 issue 也一样开心。
+pile 是免费开源的。如果它让桌面清爽了一点，可以请我的猫 MAOMAO 吃个罐头 🐱。
+
+点个 Star、分享给朋友或提 issue 也一样开心。
 
 <p>
   <img src="site/assets/support-alipay.jpg" width="220" alt="支付宝收款码">

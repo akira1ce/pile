@@ -8,6 +8,7 @@ import {
   WIDTH_PRESETS,
   WINDOW_ORDER,
   WINDOW_TITLES,
+  centeredFrame,
   columnLayout,
   stackedFrames,
 } from "./layouts.js";
@@ -15,9 +16,9 @@ import {
   applyFrame,
   buildStage,
   fitStage,
-  placeSwitcherHighlight,
   setFocus,
   setSwitcherOpen,
+  setSwitcherSelection,
 } from "./stage.js";
 
 function renderKeys(keys) {
@@ -47,7 +48,9 @@ export function initDemo({ reducedMotion }) {
 
   const columns = WINDOW_ORDER.map((id) => makeColumn([id]));
   let activeWindowId = "notes";
-  columns.find((column) => column.windowIds.includes(activeWindowId)).activeWindowId = activeWindowId;
+  let canvasActiveId = activeWindowId;
+  const detached = [];
+  columns.find((column) => column.windowIds.includes(canvasActiveId)).activeWindowId = canvasActiveId;
   let expanded = true;
   let switcherOpen = false;
   let switcherIndex = 0;
@@ -57,10 +60,16 @@ export function initDemo({ reducedMotion }) {
   const toggleButton = document.querySelector('[data-demo-action="toggle"]');
   const toggleLabel = document.querySelector("[data-demo-toggle-label]");
   const switcherButton = document.querySelector('[data-demo-action="switcher"]');
-  const memberOrder = () => columns.flatMap((column) => column.windowIds);
+  const memberOrder = () => [...columns.flatMap((column) => column.windowIds), ...detached];
   const activeColumnIndex = () => {
-    const index = columns.findIndex((column) => column.windowIds.includes(activeWindowId));
+    const index = columns.findIndex((column) => column.windowIds.includes(canvasActiveId));
     return index >= 0 ? index : 0;
+  };
+  const rejoinDetached = () => {
+    detached.splice(0).forEach((id) => columns.push(makeColumn([id])));
+    if (columns.some((column) => column.windowIds.includes(activeWindowId))) {
+      canvasActiveId = activeWindowId;
+    }
   };
   const arrow = (direction) => (direction < 0 ? "←" : "→");
 
@@ -81,8 +90,12 @@ export function initDemo({ reducedMotion }) {
 
   function setActiveWindow(id) {
     const column = columns.find((item) => item.windowIds.includes(id));
-    if (!column) return;
-    column.activeWindowId = id;
+    if (column) {
+      column.activeWindowId = id;
+      canvasActiveId = id;
+    } else if (!detached.includes(id)) {
+      return;
+    }
     activeWindowId = id;
   }
 
@@ -137,7 +150,7 @@ export function initDemo({ reducedMotion }) {
     });
 
     if (expanded) {
-      const layout = columnLayout(columns, activeWindowId);
+      const layout = columnLayout(columns, canvasActiveId);
       columns.forEach((column, index) => {
         const frame = layout[index].windowFrame;
         column.windowIds.forEach((id) => {
@@ -150,9 +163,14 @@ export function initDemo({ reducedMotion }) {
           el.style.zIndex = String(z);
         });
       });
+      detached.forEach((id, index) => {
+        const el = view.windows[id].el;
+        applyFrame(el, centeredFrame(sizes[id]));
+        el.style.zIndex = String(id === activeWindowId ? 40 : 30 + index);
+      });
       renderTabBars(layout);
     } else {
-      const frames = stackedFrames(sizes, activeWindowId);
+      const frames = members.length ? stackedFrames(sizes, activeWindowId) : {};
       members.forEach((id, index) => {
         const el = view.windows[id].el;
         applyFrame(el, frames[id]);
@@ -175,7 +193,7 @@ export function initDemo({ reducedMotion }) {
     if (switcherOpen) {
       view.switcher.style.left = `${(STAGE.width - view.switcher.offsetWidth) / 2}px`;
       view.switcher.style.top = `${(STAGE.height - view.switcher.offsetHeight) / 2}px`;
-      placeSwitcherHighlight(view, members[switcherIndex] || activeWindowId);
+      setSwitcherSelection(view, members[switcherIndex] || activeWindowId);
     }
 
     if (toggleLabel) {
@@ -184,9 +202,6 @@ export function initDemo({ reducedMotion }) {
     toggleButton?.setAttribute("aria-pressed", String(expanded));
     switcherButton?.classList.toggle("is-active", switcherOpen);
     switcherButton?.setAttribute("aria-expanded", String(switcherOpen));
-    document.querySelectorAll('[data-demo-action="preset"]').forEach((button) => {
-      button.disabled = expanded;
-    });
     document.querySelectorAll([
       '[data-demo-action="movePrev"]',
       '[data-demo-action="moveNext"]',
@@ -207,15 +222,17 @@ export function initDemo({ reducedMotion }) {
       toggleCanvas();
       return;
     }
-    if (!columns.some((column) => column.windowIds.includes(id))) return;
+    if (!columns.some((column) => column.windowIds.includes(id)) && !detached.includes(id)) return;
     setActiveWindow(id);
     render();
     if (keys) announce(keys, label || `聚焦 ${WINDOW_TITLES[id]}`);
   }
 
   function toggleCanvas() {
+    if (!columns.length && !detached.length) return;
     expanded = !expanded;
     if (switcherOpen) closeSwitcher();
+    rejoinDetached();
     render();
     announce(
       ["⌥", "·"],
@@ -225,7 +242,10 @@ export function initDemo({ reducedMotion }) {
 
   function focusStep(direction) {
     if (switcherOpen) closeSwitcher();
-    if (!expanded) expanded = true;
+    if (!expanded) {
+      expanded = true;
+      rejoinDetached();
+    }
     const current = activeColumnIndex();
     const next = Math.min(Math.max(current + direction, 0), columns.length - 1);
     if (next === current) {
@@ -234,6 +254,7 @@ export function initDemo({ reducedMotion }) {
       return;
     }
     activeWindowId = columns[next].activeWindowId;
+    canvasActiveId = activeWindowId;
     render();
     announce(["⌥⌘", arrow(direction)], `聚焦 ${WINDOW_TITLES[activeWindowId]}`);
   }
@@ -326,6 +347,7 @@ export function initDemo({ reducedMotion }) {
     const next = ((current + direction) % count + count) % count;
     column.activeWindowId = column.windowIds[next];
     activeWindowId = column.windowIds[next];
+    canvasActiveId = activeWindowId;
     render();
     announce(["⌥", direction < 0 ? "↑" : "↓"], `标签 ${next + 1}/${count} · ${WINDOW_TITLES[activeWindowId]}`);
   }
@@ -374,6 +396,7 @@ export function initDemo({ reducedMotion }) {
     const index = activeColumnIndex();
     columns.splice(index + 1, 0, makeColumn(["new"]));
     activeWindowId = "new";
+    canvasActiveId = "new";
     render();
     announce([], "新窗口已入列");
   }
@@ -381,24 +404,45 @@ export function initDemo({ reducedMotion }) {
   function applyPreset(number) {
     const size = PRESETS[number];
     if (!size) return;
-    if (expanded) {
-      announce(["⌥", String(number)], "先收起画布再使用居中预设");
-      return;
-    }
     if (switcherOpen) closeSwitcher();
+    let detachedFromCanvas = false;
+    if (expanded) {
+      const index = columns.findIndex((column) => column.windowIds.includes(activeWindowId));
+      if (index >= 0) {
+        detachedFromCanvas = true;
+        const column = columns[index];
+        const tabIndex = column.windowIds.indexOf(activeWindowId);
+        column.windowIds.splice(tabIndex, 1);
+        if (!column.windowIds.length) {
+          columns.splice(index, 1);
+        } else if (column.activeWindowId === activeWindowId) {
+          column.activeWindowId = column.windowIds[Math.min(tabIndex, column.windowIds.length - 1)];
+        }
+        if (!columns.length) {
+          expanded = false;
+        } else {
+          canvasActiveId = columns[Math.min(index, columns.length - 1)].activeWindowId;
+        }
+        detached.push(activeWindowId);
+      }
+    }
     sizes[activeWindowId] = { ...size };
     render();
-    announce(["⌥", String(number)], `居中到预设 ${number} · ${size.w}×${size.h}`);
+    announce(
+      ["⌥", String(number)],
+      detachedFromCanvas ? `居中到预设 ${number} · 移出画布` : `居中到预设 ${number} · ${size.w}×${size.h}`
+    );
   }
 
-  function openSwitcher() {
+  function openSwitcher(step = 1) {
     const members = memberOrder();
     if (!members.length) return;
     switcherOpen = true;
-    switcherIndex = Math.max(0, members.indexOf(activeWindowId));
+    const anchor = members.indexOf(activeWindowId);
+    switcherIndex = anchor < 0 ? 0 : (anchor + step + members.length) % members.length;
     setSwitcherOpen(view, true);
     render();
-    announce(["⌥", "Tab"], `选择窗口 · ${WINDOW_TITLES[members[switcherIndex]]}`);
+    announce(["⌥", "Tab"], WINDOW_TITLES[members[switcherIndex]]);
   }
 
   function closeSwitcher() {
@@ -412,17 +456,54 @@ export function initDemo({ reducedMotion }) {
     const members = memberOrder();
     if (!members.length) return;
     switcherIndex = (switcherIndex + direction + members.length) % members.length;
-    placeSwitcherHighlight(view, members[switcherIndex]);
+    setSwitcherSelection(view, members[switcherIndex]);
     announce(["⌥", "Tab"], WINDOW_TITLES[members[switcherIndex]]);
   }
 
   function commitSwitcher() {
+    if (!switcherOpen) return;
     const members = memberOrder();
     const id = members[switcherIndex] ?? activeWindowId;
     closeSwitcher();
+    if (!id) return;
     setActiveWindow(id);
     render();
     announce(["⌥", "Tab"], `${WINDOW_TITLES[id]} · 已聚焦`);
+  }
+
+  function dismissWindow(id, action) {
+    const selected = memberOrder()[switcherIndex] ?? activeWindowId;
+    const columnIndex = columns.findIndex((column) => column.windowIds.includes(id));
+    if (columnIndex >= 0) {
+      const column = columns[columnIndex];
+      const tabIndex = column.windowIds.indexOf(id);
+      column.windowIds.splice(tabIndex, 1);
+      if (!column.windowIds.length) {
+        columns.splice(columnIndex, 1);
+      } else if (column.activeWindowId === id) {
+        column.activeWindowId = column.windowIds[Math.min(tabIndex, column.windowIds.length - 1)];
+      }
+    }
+    const detachedIndex = detached.indexOf(id);
+    if (detachedIndex >= 0) detached.splice(detachedIndex, 1);
+    const members = memberOrder();
+    if (!columns.length) expanded = false;
+    if (!members.length) {
+      activeWindowId = null;
+      canvasActiveId = null;
+      closeSwitcher();
+    } else if (!members.includes(activeWindowId)) {
+      activeWindowId = members[0];
+    }
+    if (!columns.some((column) => column.windowIds.includes(canvasActiveId))) {
+      canvasActiveId = columns[0]?.activeWindowId ?? activeWindowId;
+    }
+    if (switcherOpen) {
+      const index = members.indexOf(selected);
+      switcherIndex = index >= 0 ? index : Math.min(switcherIndex, Math.max(0, members.length - 1));
+    }
+    render();
+    announce([], `${action === "close" ? "已关闭" : "已最小化"} ${WINDOW_TITLES[id]}`);
   }
 
   ALL_WINDOWS.forEach((id) => {
@@ -447,17 +528,17 @@ export function initDemo({ reducedMotion }) {
 
     const item = view.switcher.querySelector(`[data-switcher-id="${id}"]`);
     if (!item) return;
-    item.addEventListener("mouseenter", () => {
-      const index = memberOrder().indexOf(id);
-      if (index < 0) return;
-      switcherIndex = index;
-      placeSwitcherHighlight(view, id);
-    });
     item.addEventListener("click", () => {
       const index = memberOrder().indexOf(id);
       if (index < 0) return;
       switcherIndex = index;
       commitSwitcher();
+    });
+    item.querySelectorAll("[data-switcher-action]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        dismissWindow(id, button.dataset.switcherAction);
+      });
     });
   });
 
@@ -487,6 +568,15 @@ export function initDemo({ reducedMotion }) {
   stage.addEventListener("pointerleave", () => { demoHot = false; });
   stage.addEventListener("focusin", () => { demoHot = true; });
   stage.addEventListener("focusout", () => { demoHot = false; });
+
+  window.addEventListener("pointerdown", (event) => {
+    if (!switcherOpen || view.switcher.contains(event.target)) return;
+    if (event.target.closest?.('[data-demo-action="switcher"]')) return;
+    closeSwitcher();
+  });
+  window.addEventListener("keyup", (event) => {
+    if (event.key === "Alt" && switcherOpen) commitSwitcher();
+  });
 
   window.addEventListener("keydown", (event) => {
     const hot = demoHot || stage.contains(document.activeElement);
@@ -557,7 +647,7 @@ export function initDemo({ reducedMotion }) {
     }
     if (event.altKey && event.key === "Tab") {
       event.preventDefault();
-      openSwitcher();
+      openSwitcher(event.shiftKey ? -1 : 1);
     }
   });
 
